@@ -2,1481 +2,1341 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<title>Симулятор Боёв 3.0: Исторические фракции и система ранений</title>
+<title>Тактический Симулятор Сражений v4.0 — Анатомия и Резервы</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
-  body { background: #101215; color: #e4e6eb; overflow: hidden; display: flex; flex-direction: column; height: 100vh; user-select: none; }
-  #ui {
-    background: #1a1d22; padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 8px;
-    align-items: center; border-bottom: 2px solid #2c313a; z-index: 10; font-size: 12px;
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    background: #12151a;
+    color: #e2e8f0;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
   }
-  .panel { background: #23272e; padding: 5px 8px; border-radius: 6px; display: flex; align-items: center; gap: 6px; border: 1px solid #343a44; }
-  .side-a { border-left: 4px solid #3b82f6; }
-  .side-b { border-left: 4px solid #ef4444; }
-  select, input, button {
-    background: #14161a; color: #fff; border: 1px solid #434a56; padding: 4px 6px; border-radius: 4px; font-size: 12px;
+  #top-bar {
+    background: #1b2028;
+    border-bottom: 1px solid #2d3748;
+    padding: 8px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    font-size: 13px;
+    z-index: 10;
   }
-  input[type="number"] { width: 48px; }
-  button { cursor: pointer; font-weight: bold; transition: 0.15s; }
-  button:hover { background: #2d333e; }
-  .btn-start { background: #16a34a; border-color: #22c55e; }
-  .btn-start:hover { background: #15803d; }
-  .btn-mode { background: #d97706; border-color: #f59e0b; }
-  .btn-sound { background: #4f46e5; border-color: #6366f1; }
-  #stats { margin-left: auto; display: flex; gap: 12px; font-weight: bold; font-size: 13px; }
-  #canvasWrap { position: relative; flex: 1; width: 100%; height: 100%; overflow: hidden; }
-  canvas { display: block; width: 100%; height: 100%; cursor: grab; }
-  canvas:active { cursor: grabbing; }
+  .faction-panel {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: #232933;
+    padding: 5px 10px;
+    border-radius: 6px;
+    border: 1px solid #374151;
+  }
+  .f1-border { border-left: 4px solid #3b82f6; }
+  .f2-border { border-left: 4px solid #ef4444; }
+  select, input[type="number"] {
+    background: #14181f;
+    color: #f8fafc;
+    border: 1px solid #4b5563;
+    border-radius: 4px;
+    padding: 3px 6px;
+    font-size: 12px;
+  }
+  input[type="number"] { width: 52px; }
+  button {
+    background: #2563eb;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    padding: 6px 12px;
+    font-weight: 600;
+    cursor: pointer;
+    font-size: 12px;
+    transition: 0.15s;
+  }
+  button:hover { background: #1d4ed8; }
+  button.btn-green { background: #16a34a; }
+  button.btn-green:hover { background: #15803d; }
+  button.btn-amber { background: #d97706; }
+  button.btn-amber:hover { background: #b45309; }
+  button.btn-purple { background: #7c3aed; }
+  button.btn-purple:hover { background: #6d28d9; }
+  button.btn-dark { background: #374151; }
+  button.btn-dark:hover { background: #4b5563; }
 
-  /* Карточка инспектора ранений */
+  #canvas-wrap {
+    position: relative;
+    flex: 1;
+    overflow: hidden;
+    background: #1c2817;
+  }
+  canvas#battleCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+  }
+  canvas#battleCanvas:active { cursor: grabbing; }
+
+  #stats-hud {
+    margin-left: auto;
+    font-weight: bold;
+    font-size: 14px;
+    display: flex;
+    gap: 14px;
+  }
+  .s1-text { color: #60a5fa; }
+  .s2-text { color: #f87171; }
+
+  /* Инспектор с анатомической иллюстрацией */
   #inspector {
-    position: absolute; bottom: 16px; left: 16px; width: 280px;
-    background: rgba(20, 23, 28, 0.94); border: 1px solid #4b5563; border-radius: 8px;
-    padding: 12px; font-size: 12px; display: none; box-shadow: 0 8px 24px rgba(0,0,0,0.65);
-    pointer-events: auto;
+    position: absolute;
+    bottom: 16px;
+    left: 16px;
+    width: 340px;
+    background: rgba(20, 24, 31, 0.95);
+    border: 1px solid #4b5563;
+    border-radius: 10px;
+    padding: 12px;
+    display: none;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.6);
+    backdrop-filter: blur(6px);
+    z-index: 20;
   }
-  #inspector h4 { margin-bottom: 6px; font-size: 14px; display: flex; justify-content: space-between; align-items: center; }
-  #inspector .close-btn { background: none; border: none; color: #9ca3af; font-size: 16px; cursor: pointer; padding: 0 4px; }
-  #inspector .row { margin: 4px 0; color: #d1d5db; }
-  #inspector .wound-tag {
-    display: inline-block; background: #7f1d1d; color: #fecaca; padding: 2px 6px;
-    border-radius: 4px; margin: 2px 3px 2px 0; font-size: 11px; border: 1px solid #dc2626;
+  #inspector-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #374151;
+    padding-bottom: 6px;
+    margin-bottom: 8px;
   }
-  #inspector .ok-tag {
-    display: inline-block; background: #14532d; color: #bbf7d0; padding: 2px 6px;
-    border-radius: 4px; font-size: 11px;
+  #inspector-title { font-weight: 700; font-size: 15px; color: #f8fafc; }
+  #inspector-close {
+    background: none;
+    color: #9ca3af;
+    font-size: 16px;
+    padding: 0 4px;
   }
-  #hint {
-    position: absolute; bottom: 12px; right: 14px; background: rgba(17, 20, 24, 0.75);
-    padding: 5px 10px; border-radius: 5px; font-size: 11px; color: #9ca3af; pointer-events: none;
+  #inspector-body {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  #body-diagram {
+    background: #0f1319;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    flex-shrink: 0;
+  }
+  #inspector-info {
+    font-size: 12px;
+    line-height: 1.45;
+    flex: 1;
+  }
+  .wound-tag {
+    display: inline-block;
+    background: rgba(220, 38, 38, 0.25);
+    border: 1px solid #ef4444;
+    color: #fca5a5;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 11px;
+    margin: 2px 2px 0 0;
+  }
+  .heal-tag {
+    display: inline-block;
+    background: rgba(22, 163, 74, 0.25);
+    border: 1px solid #22c55e;
+    color: #86efac;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 11px;
+    margin: 2px 2px 0 0;
+  }
+  #help-hint {
+    position: absolute;
+    bottom: 12px;
+    right: 16px;
+    background: rgba(17, 24, 39, 0.75);
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 11px;
+    color: #9ca3af;
+    pointer-events: none;
   }
 </style>
 </head>
 <body>
 
-<div id="ui">
-  <div class="panel side-a">
-    <strong style="color:#60a5fa">СТОРОНА 1:</strong>
-    <select id="factionA">
-      <option value="france1812">Французская Империя (1812)</option>
-      <option value="russia1812">Российская Империя (1812)</option>
-      <option value="ussr1945" selected>СССР (1941–1945)</option>
-      <option value="reich1945">Третий Рейх (1939–1945)</option>
-      <option value="rf2026">РФ (Современность)</option>
-      <option value="nato2026">НАТО / США (Современность)</option>
-    </select>
-    <label>Пех: <input type="number" id="countA" value="40" min="2" max="180"></label>
-    <label>Тех: <input type="number" id="vehA" value="2" min="0" max="15"></label>
-    <label>Арт: <input type="number" id="artA" value="2" min="0" max="8"></label>
+<div id="top-bar">
+  <div class="faction-panel f1-border">
+    <strong class="s1-text">СТОРОНА 1:</strong>
+    <select id="f1-select"></select>
+    <span>Пех:</span><input type="number" id="f1-inf" value="35" min="0" max="300">
+    <span>Тех:</span><input type="number" id="f1-veh" value="2" min="0" max="100">
+    <span>Арт:</span><input type="number" id="f1-art" value="2" min="0" max="100">
   </div>
 
-  <div class="panel side-b">
-    <strong style="color:#f87171">СТОРОНА 2:</strong>
-    <select id="factionB">
-      <option value="france1812">Французская Империя (1812)</option>
-      <option value="russia1812">Российская Империя (1812)</option>
-      <option value="ussr1945">СССР (1941–1945)</option>
-      <option value="reich1945" selected>Третий Рейх (1939–1945)</option>
-      <option value="rf2026">РФ (Современность)</option>
-      <option value="nato2026">НАТО / США (Современность)</option>
-    </select>
-    <label>Пех: <input type="number" id="countB" value="40" min="2" max="180"></label>
-    <label>Тех: <input type="number" id="vehB" value="2" min="0" max="15"></label>
-    <label>Арт: <input type="number" id="artB" value="2" min="0" max="8"></label>
+  <div class="faction-panel f2-border">
+    <strong class="s2-text">СТОРОНА 2:</strong>
+    <select id="f2-select"></select>
+    <span>Пех:</span><input type="number" id="f2-inf" value="35" min="0" max="300">
+    <span>Тех:</span><input type="number" id="f2-veh" value="2" min="0" max="100">
+    <span>Арт:</span><input type="number" id="f2-art" value="2" min="0" max="100">
   </div>
 
-  <div class="panel">
-    <label><input type="checkbox" id="trenchesChk" checked> Окопы</label>
-    <button class="btn-mode" id="toggleMode">Вид: 3D</button>
-    <button class="btn-sound" id="soundBtn">Звук: ВКЛ</button>
-    <button id="resetCamBtn">Сброс камеры</button>
-    <button class="btn-start" id="startBtn">В БОЙ</button>
-    <button id="pauseBtn">Пауза</button>
-  </div>
+  <label style="display:flex;align-items:center;gap:4px;cursor:pointer;">
+    <input type="checkbox" id="chk-trenches" checked> Окопы
+  </label>
+  <label style="display:flex;align-items:center;gap:4px;cursor:pointer;" title="Проигрывающая сторона обращается в бегство">
+    <input type="checkbox" id="chk-retreat" checked> Бегство
+  </label>
 
-  <div id="stats">
-    <span id="statLabelA" style="color:#60a5fa">С1: 0</span>
-    <span id="statLabelB" style="color:#f87171">С2: 0</span>
+  <button id="btn-view" class="btn-amber">Вид: 3D</button>
+  <button id="btn-sound" class="btn-purple">Звук: ВКЛ</button>
+  <button id="btn-reset-cam" class="btn-dark">Камера</button>
+  <button id="btn-start" class="btn-green">В БОЙ</button>
+  <button id="btn-reinforce" class="btn-amber" title="Вбросить свежие силы прямо в текущий бой">+ Подкрепление</button>
+  <button id="btn-pause" class="btn-dark">Пауза</button>
+
+  <div id="stats-hud">
+    <span class="s1-text" id="hud-s1">С1: 0</span>
+    <span class="s2-text" id="hud-s2">С2: 0</span>
   </div>
 </div>
 
-<div id="canvasWrap">
-  <canvas id="world"></canvas>
+<div id="canvas-wrap">
+  <canvas id="battleCanvas"></canvas>
+
   <div id="inspector">
-    <h4><span id="inspTitle">Боец</span> <button class="close-btn" id="closeInsp">×</button></h4>
-    <div class="row" id="inspFaction"></div>
-    <div class="row" id="inspStatus"></div>
-    <div class="row" id="inspHp"></div>
-    <div class="row" style="margin-top:6px;"><strong>Повреждения:</strong></div>
-    <div id="inspWounds"></div>
+    <div id="inspector-header">
+      <span id="inspector-title">Пехотинец #1</span>
+      <button id="inspector-close">✕</button>
+    </div>
+    <div id="inspector-body">
+      <canvas id="body-diagram" width="110" height="175"></canvas>
+      <div id="inspector-info"></div>
+    </div>
   </div>
-  <div id="hint">Колёсико: Приблизить • Перетаскивание: Камера • Клик по солдату: Осмотр ранений</div>
+
+  <div id="help-hint">ЛКМ по бойцу — анатомия ранений | ПКМ / перетаскивание — обзор | Колёсико — зум</div>
 </div>
 
 <script>
-const canvas = document.getElementById('world');
-const ctx = canvas.getContext('2d');
+const FACTIONS = {
+  ru_mod:   { name: "РФ (Современность)", era: "modern", body: "#3d5232", helm: "#293821", stripe: "#ef4444", flag: ["#ffffff", "#0039a6", "#d52b1e"], hp: 115, acc: 0.68, rate: 18 },
+  nato_mod: { name: "НАТО / США (Современность)", era: "modern", body: "#8c8675", helm: "#5c5749", stripe: "#3b82f6", flag: "nato", hp: 115, acc: 0.70, rate: 18 },
+  ussr_ww2: { name: "СССР (1941-1945)", era: "ww2", body: "#5c5337", helm: "#3b4228", stripe: "#dc2626", flag: "ussr", hp: 105, acc: 0.60, rate: 26 },
+  ger_ww2:  { name: "Вермахт (1939-1945)", era: "ww2", body: "#4b5558", helm: "#2f3638", stripe: "#9ca3af", flag: "ger_ww2", hp: 105, acc: 0.63, rate: 25 },
+  ru_1812:  { name: "Российская Империя (1812)", era: "napoleon", body: "#1e3a29", helm: "#111827", stripe: "#ef4444", flag: ["#111111", "#facc15", "#ffffff"], hp: 100, acc: 0.45, rate: 65 },
+  fr_1812:  { name: "Франция Наполеона (1812)", era: "napoleon", body: "#1e3a8a", helm: "#111827", stripe: "#ffffff", flag: "france_v", hp: 100, acc: 0.47, rate: 62 }
+};
 
-let W, H;
-function resize() {
-  W = canvas.width = window.innerWidth;
-  H = canvas.height = window.innerHeight - document.getElementById('ui').offsetHeight;
-}
-window.addEventListener('resize', resize);
-resize();
-
-// ================= КАМЕРА (ЗУМ И ПАНОРАМИРОВАНИЕ) =================
-let cam = { x: 0, y: 0, zoom: 1 };
-let isDragging = false;
-let dragStart = { x: 0, y: 0 };
-let dragMoved = false;
-let selectedUnit = null;
-
-function screenToWorld(sx, sy) {
-  return {
-    x: (sx - W / 2) / cam.zoom + W / 2 - cam.x,
-    y: (sy - H / 2) / cam.zoom + H / 2 - cam.y
-  };
-}
-
-canvas.addEventListener('wheel', (e) => {
-  e.preventDefault();
-  const zoomFactor = e.deltaY < 0 ? 1.15 : 0.87;
-  const newZoom = Math.min(5.5, Math.max(0.55, cam.zoom * zoomFactor));
-
-  const rect = canvas.getBoundingClientRect();
-  const mx = e.clientX - rect.left;
-  const my = e.clientY - rect.top;
-
-  const before = screenToWorld(mx, my);
-  cam.zoom = newZoom;
-  const after = screenToWorld(mx, my);
-
-  cam.x += (after.x - before.x);
-  cam.y += (after.y - before.y);
-}, { passive: false });
-
-canvas.addEventListener('mousedown', (e) => {
-  isDragging = true;
-  dragMoved = false;
-  dragStart = { x: e.clientX, y: e.clientY };
+const f1Sel = document.getElementById('f1-select');
+const f2Sel = document.getElementById('f2-select');
+Object.entries(FACTIONS).forEach(([k, v]) => {
+  f1Sel.add(new Option(v.name, k));
+  f2Sel.add(new Option(v.name, k));
 });
+f2Sel.value = 'nato_mod';
 
-window.addEventListener('mousemove', (e) => {
-  if (!isDragging) return;
-  const dx = e.clientX - dragStart.x;
-  const dy = e.clientY - dragStart.y;
-  if (Math.hypot(dx, dy) > 4) dragMoved = true;
-  cam.x += dx / cam.zoom;
-  cam.y += dy / cam.zoom;
-  dragStart = { x: e.clientX, y: e.clientY };
-});
-
-window.addEventListener('mouseup', (e) => {
-  if (isDragging && !dragMoved && e.target === canvas) {
-    const rect = canvas.getBoundingClientRect();
-    const clickPos = screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
-    selectUnitAt(clickPos.x, clickPos.y);
-  }
-  isDragging = false;
-});
-
-function selectUnitAt(wx, wy) {
-  let closest = null;
-  let bestDist = 24 / cam.zoom + 12;
-  for (let u of units) {
-    const p = projectRaw(u.x, u.y, 0);
-    const d = Math.hypot(p.sx - wx, p.sy - wy);
-    if (d < bestDist) {
-      bestDist = d;
-      closest = u;
-    }
-  }
-  selectedUnit = closest;
-  updateInspector();
-}
-
-document.getElementById('closeInsp').addEventListener('click', () => {
-  selectedUnit = null;
-  document.getElementById('inspector').style.display = 'none';
-});
-
-document.getElementById('resetCamBtn').addEventListener('click', () => {
-  selectedUnit = null;
-  cam = { x: 0, y: 0, zoom: 1 };
-  document.getElementById('inspector').style.display = 'none';
-});
-
-// ================= ЗВУК (WEB AUDIO API) =================
+// --- ЗВУКОВОЙ СИНТЕЗАТОР (Web Audio API) ---
 let audioCtx = null;
 let soundEnabled = true;
-
 function initAudio() {
   if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   if (audioCtx.state === 'suspended') audioCtx.resume();
 }
-
-function playSound(type) {
-  if (!soundEnabled || !audioCtx) return;
+function playShot(type) {
+  if (!soundEnabled) return;
+  initAudio();
   const now = audioCtx.currentTime;
-  if (type === 'musket' || type === 'rifle' || type === 'auto') {
-    const dur = type === 'musket' ? 0.26 : (type === 'rifle' ? 0.13 : 0.075);
-    const bufSize = Math.floor(audioCtx.sampleRate * dur);
-    const buffer = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.25));
-    const noise = audioCtx.createBufferSource();
-    noise.buffer = buffer;
-    const filter = audioCtx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(type === 'musket' ? 880 : (type === 'rifle' ? 1750 : 2500), now);
-    filter.frequency.exponentialRampToValueAtTime(110, now + dur);
-    const gain = audioCtx.createGain();
-    gain.gain.setValueAtTime(type === 'auto' ? 0.05 : 0.09, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-    noise.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
-    noise.start(now);
-  } else if (type === 'explosion' || type === 'cannon') {
-    const dur = type === 'explosion' ? 0.7 : 0.5;
-    const bufSize = Math.floor(audioCtx.sampleRate * dur);
-    const buffer = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.3));
-    const noise = audioCtx.createBufferSource();
-    noise.buffer = buffer;
-    const filter = audioCtx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(420, now);
-    filter.frequency.exponentialRampToValueAtTime(40, now + dur);
-    const gain = audioCtx.createGain();
-    gain.gain.setValueAtTime(0.22, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-    noise.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
-    noise.start(now);
-  } else if (type === 'sword') {
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  if (type === 'artillery') {
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(110, now);
+    osc.frequency.exponentialRampToValueAtTime(28, now + 0.45);
+    gain.gain.setValueAtTime(0.18, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(now); osc.stop(now + 0.45);
+  } else if (type === 'autocannon') {
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(190, now);
+    osc.frequency.exponentialRampToValueAtTime(55, now + 0.14);
+    gain.gain.setValueAtTime(0.08, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(now); osc.stop(now + 0.14);
+  } else {
     osc.type = 'triangle';
-    osc.frequency.setValueAtTime(920, now);
-    osc.frequency.exponentialRampToValueAtTime(280, now + 0.08);
-    gain.gain.setValueAtTime(0.05, now);
+    osc.frequency.setValueAtTime(340 + Math.random()*120, now);
+    osc.frequency.exponentialRampToValueAtTime(75, now + 0.08);
+    gain.gain.setValueAtTime(0.035, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
     osc.connect(gain); gain.connect(audioCtx.destination);
     osc.start(now); osc.stop(now + 0.08);
   }
 }
-
-// ================= ИСТОРИЧЕСКИЕ ФРАКЦИИ =================
-const FACTIONS = {
-  france1812: {
-    name: 'Французская Империя', short: 'Франция (1812)', era: '1812',
-    uniform: '#1e3a8a', trim: '#ef4444', pants: '#f3f4f6', helmet: '#111827',
-    hp: 100, speed: 0.75, range: 230, reload: 185, damage: 85, accuracy: 0.27, bulletSpeed: 7,
-    smoke: true, sound: 'musket', hasGrenades: false,
-    vehType: 'cavalry', vehHp: 240, vehSpeed: 2.35, vehDmg: 65,
-    artType: 'cannon', artRange: 550, artReload: 250, artRadius: 34, artDmg: 130
-  },
-  russia1812: {
-    name: 'Российская Империя', short: 'Рос. Империя', era: '1812',
-    uniform: '#14532d', trim: '#dc2626', pants: '#f3f4f6', helmet: '#111827',
-    hp: 105, speed: 0.75, range: 230, reload: 185, damage: 85, accuracy: 0.27, bulletSpeed: 7,
-    smoke: true, sound: 'musket', hasGrenades: false,
-    vehType: 'cavalry', vehHp: 245, vehSpeed: 2.35, vehDmg: 68,
-    artType: 'cannon', artRange: 550, artReload: 250, artRadius: 34, artDmg: 130
-  },
-  ussr1945: {
-    name: 'СССР (РККА)', short: 'СССР', era: '1945',
-    uniform: '#6b6338', trim: '#dc2626', pants: '#4d4728', helmet: '#3f4a2c',
-    hp: 100, speed: 1.08, range: 345, reload: 48, damage: 46, accuracy: 0.14, bulletSpeed: 12,
-    smoke: false, sound: 'rifle', hasGrenades: true,
-    vehType: 'tank', vehHp: 680, vehSpeed: 1.2, vehDmg: 145,
-    artType: 'mortar', artRange: 620, artReload: 205, artRadius: 48, artDmg: 165
-  },
-  reich1945: {
-    name: 'Третий Рейх (Вермахт)', short: 'Рейх', era: '1945',
-    uniform: '#4b5553', trim: '#9ca3af', pants: '#374151', helmet: '#1f2937',
-    hp: 100, speed: 1.05, range: 360, reload: 50, damage: 46, accuracy: 0.13, bulletSpeed: 12.5,
-    smoke: false, sound: 'rifle', hasGrenades: true,
-    vehType: 'tank', vehHp: 720, vehSpeed: 1.12, vehDmg: 150,
-    artType: 'mortar', artRange: 630, artReload: 205, artRadius: 48, artDmg: 165
-  },
-  rf2026: {
-    name: 'Вооружённые Силы РФ', short: 'РФ', era: '2026',
-    uniform: '#364528', trim: '#dc2626', pants: '#2a361f', helmet: '#26301c',
-    hp: 115, speed: 1.35, range: 450, reload: 17, damage: 35, accuracy: 0.07, bulletSpeed: 17,
-    smoke: false, sound: 'auto', hasGrenades: true,
-    vehType: 'ifv', vehHp: 860, vehSpeed: 1.55, vehDmg: 56,
-    artType: 'howitzer', artRange: 750, artReload: 170, artRadius: 58, artDmg: 190
-  },
-  nato2026: {
-    name: 'Армия США / НАТО', short: 'НАТО', era: '2026',
-    uniform: '#8c7e65', trim: '#3b82f6', pants: '#736752', helmet: '#5c5241',
-    hp: 115, speed: 1.35, range: 455, reload: 17, damage: 35, accuracy: 0.07, bulletSpeed: 17,
-    smoke: false, sound: 'auto', hasGrenades: true,
-    vehType: 'ifv', vehHp: 860, vehSpeed: 1.55, vehDmg: 56,
-    artType: 'howitzer', artRange: 750, artReload: 170, artRadius: 58, artDmg: 190
-  }
-};
-
-// Отрисовка реальных исторических знамён на полотне
-function drawHistoricalFlag(ctx, factionKey, w, h, wave) {
-  ctx.save();
-  // Контур полотна с волной
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.quadraticCurveTo(w * 0.5, wave, w, wave * 0.5);
-  ctx.lineTo(w, h + wave * 0.5);
-  ctx.quadraticCurveTo(w * 0.5, h + wave, 0, h);
-  ctx.closePath();
-  ctx.clip();
-
-  if (factionKey === 'france1812') {
-    // Французский имперский триколор + золотой орёл/ромб
-    ctx.fillStyle = '#1d4ed8'; ctx.fillRect(0, -5, w / 3, h + 10);
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(w / 3, -5, w / 3, h + 10);
-    ctx.fillStyle = '#dc2626'; ctx.fillRect((w / 3) * 2, -5, w / 3, h + 10);
-    ctx.fillStyle = '#eab308';
-    ctx.beginPath(); ctx.arc(w * 0.5, h * 0.5 + wave * 0.5, h * 0.16, 0, Math.PI * 2); ctx.fill();
-  } else if (factionKey === 'russia1812') {
-    // Чёрно-жёлто-белый флаг Российской Империи
-    ctx.fillStyle = '#111827'; ctx.fillRect(0, -5, w, h / 3 + 5);
-    ctx.fillStyle = '#facc15'; ctx.fillRect(0, h / 3, w, h / 3);
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, (h / 3) * 2, w, h / 3 + 5);
-  } else if (factionKey === 'ussr1945') {
-    // Флаг СССР: красное знамя, золотая звезда, серп и молот
-    ctx.fillStyle = '#b91c1c'; ctx.fillRect(0, -5, w, h + 10);
-    ctx.fillStyle = '#facc15';
-    ctx.beginPath(); ctx.arc(w * 0.24, h * 0.34 + wave * 0.3, h * 0.14, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#facc15'; ctx.lineWidth = Math.max(1, h * 0.08);
-    ctx.beginPath(); ctx.moveTo(w * 0.18, h * 0.42); ctx.lineTo(w * 0.30, h * 0.26); ctx.stroke();
-  } else if (factionKey === 'reich1945') {
-    // Флаг Третьего Рейха (красное полотнище, белый круг, чёрный крест)
-    ctx.fillStyle = '#b91c1c'; ctx.fillRect(0, -5, w, h + 10);
-    const cx = w * 0.5, cy = h * 0.5 + wave * 0.5, r = h * 0.32;
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
-    // Чёрный крест внутри круга
-    ctx.strokeStyle = '#111827';
-    ctx.lineWidth = Math.max(1.2, r * 0.32);
-    ctx.beginPath();
-    ctx.moveTo(cx - r * 0.65, cy); ctx.lineTo(cx + r * 0.65, cy);
-    ctx.moveTo(cx, cy - r * 0.65); ctx.lineTo(cx, cy + r * 0.65);
-    ctx.stroke();
-  } else if (factionKey === 'rf2026') {
-    // Триколор РФ: белый, синий, красный
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, -5, w, h / 3 + 5);
-    ctx.fillStyle = '#1d4ed8'; ctx.fillRect(0, h / 3, w, h / 3);
-    ctx.fillStyle = '#dc2626'; ctx.fillRect(0, (h / 3) * 2, w, h / 3 + 5);
-  } else if (factionKey === 'nato2026') {
-    // Флаг НАТО: синий фон + белая роза ветров
-    ctx.fillStyle = '#1e3a8a'; ctx.fillRect(0, -5, w, h + 10);
-    const cx = w * 0.5, cy = h * 0.5 + wave * 0.5, r = h * 0.34;
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1, h * 0.07);
-    ctx.beginPath(); ctx.arc(cx, cy, r * 0.6, 0, Math.PI * 2); ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(cx - r, cy); ctx.lineTo(cx + r, cy);
-    ctx.moveTo(cx, cy - r); ctx.lineTo(cx, cy + r);
-    ctx.stroke();
-  }
-  ctx.restore();
+function playExplosion() {
+  if (!soundEnabled) return;
+  initAudio();
+  const now = audioCtx.currentTime;
+  const bufferSize = audioCtx.sampleRate * 0.5;
+  const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * 0.14));
+  const noise = audioCtx.createBufferSource();
+  noise.buffer = buffer;
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(360, now);
+  const gain = audioCtx.createGain();
+  gain.gain.setValueAtTime(0.24, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+  noise.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+  noise.start(now);
 }
 
+// --- ДВИЖОК ПОЛЯ БОЯ ---
+const canvas = document.getElementById('battleCanvas');
+const ctx = canvas.getContext('2d');
+let W = canvas.width = window.innerWidth;
+let H = canvas.height = window.innerHeight - document.getElementById('top-bar').offsetHeight;
+window.addEventListener('resize', () => {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight - document.getElementById('top-bar').offsetHeight;
+});
+
+const WORLD_W = 2400;
+const WORLD_H = 1300;
 let is3D = true;
 let paused = false;
+let cam = { x: WORLD_W / 2, y: WORLD_H / 2, zoom: 0.68 };
+
 let units = [];
-let bullets = [];
-let shells = [];
+let projectiles = [];
 let particles = [];
 let decals = [];
-let gibs = [];
-let flags = [];
+let severedParts = []; // Оторванные конечности, головы, мозги, пах
 let trenches = [];
+let selectedUnit = null;
+let unitIdCounter = 1;
+let initialCounts = { 1: 1, 2: 1 };
 
-function projectRaw(x, y, z = 0) {
-  if (!is3D) return { sx: x, sy: y, scale: 1 };
-  const ny = y / H;
-  const perspective = 0.68 + ny * 0.48;
-  const centerX = W / 2;
-  const sx = centerX + (x - centerX) * perspective;
-  const sy = H * 0.16 + y * 0.78 - z * perspective;
-  return { sx, sy, scale: perspective };
+function worldToScreen(wx, wy, wz = 0) {
+  let dx = (wx - cam.x) * cam.zoom;
+  let dy = (wy - cam.y) * cam.zoom;
+  if (is3D) {
+    // Псевдо-3D перспектива
+    const depth = (wy / WORLD_H);
+    const persp = 0.72 + depth * 0.42;
+    dx *= persp;
+    dy = dy * 0.68 - wz * cam.zoom * persp;
+    return { x: W / 2 + dx, y: H / 2 + dy, scale: cam.zoom * persp };
+  }
+  return { x: W / 2 + dx, y: H / 2 + dy - wz * cam.zoom, scale: cam.zoom };
 }
 
-// ================= ОКОПЫ =================
-class Trench {
-  constructor(x, y1, y2, side) {
-    this.x = x; this.y1 = y1; this.y2 = y2; this.side = side; this.width = 24;
+function screenToWorld(sx, sy) {
+  if (!is3D) {
+    return {
+      x: cam.x + (sx - W / 2) / cam.zoom,
+      y: cam.y + (sy - H / 2) / cam.zoom
+    };
   }
-  contains(ux, uy) {
-    return Math.abs(ux - this.x) < this.width * 0.75 && uy >= this.y1 && uy <= this.y2;
-  }
-  draw() {
-    const p1 = projectRaw(this.x, this.y1, 0);
-    const p2 = projectRaw(this.x, this.y2, 0);
-    ctx.save();
-    ctx.strokeStyle = '#5c4938';
-    ctx.lineWidth = this.width * 1.35 * ((p1.scale + p2.scale) / 2);
-    ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(p1.sx, p1.sy); ctx.lineTo(p2.sx, p2.sy); ctx.stroke();
-
-    ctx.strokeStyle = '#1c1713';
-    ctx.lineWidth = this.width * 0.75 * ((p1.scale + p2.scale) / 2);
-    ctx.beginPath(); ctx.moveTo(p1.sx, p1.sy); ctx.lineTo(p2.sx, p2.sy); ctx.stroke();
-
-    const steps = Math.floor((this.y2 - this.y1) / 14);
-    for (let i = 0; i <= steps; i++) {
-      let wy = this.y1 + (this.y2 - this.y1) * (i / steps);
-      let offset = this.side === 'A' ? 10 : -10;
-      let sp = projectRaw(this.x + offset, wy, 2);
-      ctx.fillStyle = '#a89878';
-      ctx.beginPath();
-      ctx.ellipse(sp.sx, sp.sy, 4 * sp.scale, 2.2 * sp.scale, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-  }
+  const dy = (sy - H / 2) / 0.68;
+  const wy = cam.y + dy / cam.zoom;
+  const depth = Math.max(0, Math.min(1, wy / WORLD_H));
+  const persp = 0.72 + depth * 0.42;
+  const wx = cam.x + (sx - W / 2) / (cam.zoom * persp);
+  return { x: wx, y: wy };
 }
 
-// ================= ЗНАМЕНА =================
-class Flag {
-  constructor(side, x, y, factionKey) {
-    this.side = side;
-    this.x = x; this.y = y; this.z = 0;
-    this.factionKey = factionKey;
-    this.carrier = null;
-    this.wave = Math.random() * 10;
-  }
-  update() {
-    this.wave += 0.13;
-    if (this.carrier && this.carrier.state === 'alive' && !this.carrier.downed) {
-      this.x = this.carrier.x;
-      this.y = this.carrier.y;
-      this.z = 16;
-    } else {
-      if (this.carrier) {
-        this.carrier.hasFlag = false;
-        this.carrier = null;
+function buildTrenches() {
+  trenches = [];
+  if (!document.getElementById('chk-trenches').checked) return;
+  const xs = [720, WORLD_W - 720];
+  xs.forEach((tx, idx) => {
+    const side = idx === 0 ? 1 : 2;
+    [220, 740].forEach(ty => {
+      const slots = [];
+      for (let i = 0; i < 16; i++) {
+        slots.push({ x: tx, y: ty + i * 22, occupant: null });
       }
-      this.z = 0;
-      let best = null, minD = 100;
-      for (let u of units) {
-        if (u.side === this.side && u.kind === 'infantry' && u.state === 'alive' && !u.downed && !u.hasFlag) {
-          let d = Math.hypot(u.x - this.x, u.y - this.y);
-          if (d < minD) { minD = d; best = u; }
-        }
-      }
-      if (best) {
-        this.carrier = best;
-        best.hasFlag = true;
-      }
-    }
-  }
-  draw() {
-    const p = projectRaw(this.x, this.y, this.z);
-    const sc = p.scale;
-    const poleH = 42 * sc;
-    const tilt = this.carrier ? 0 : 1.18;
-
-    ctx.save();
-    ctx.translate(p.sx, p.sy);
-    ctx.rotate(tilt);
-
-    ctx.strokeStyle = '#78350f';
-    ctx.lineWidth = 2.6 * sc;
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -poleH); ctx.stroke();
-
-    ctx.fillStyle = '#facc15';
-    ctx.beginPath(); ctx.arc(0, -poleH, 2.8 * sc, 0, Math.PI * 2); ctx.fill();
-
-    const flagW = 28 * sc;
-    const flagH = 18 * sc;
-    const waveOffset = Math.sin(this.wave) * 3 * sc;
-
-    ctx.translate(0, -poleH);
-    drawHistoricalFlag(ctx, this.factionKey, flagW, flagH, waveOffset);
-
-    ctx.restore();
-  }
+      trenches.push({ x: tx, y: ty, h: 350, side, slots });
+    });
+  });
 }
 
-// ================= БОЕЦ / ЮНИТ =================
-class Unit {
-  constructor(side, x, y, factionKey, kind = 'infantry', isFlagBearer = false, idNum = 1) {
-    this.idNum = idNum;
-    this.side = side; // 'A' или 'B'
-    this.x = x; this.y = y; this.z = 0;
-    this.factionKey = factionKey;
-    this.cfg = FACTIONS[factionKey];
-    this.kind = kind;
-    this.state = 'alive'; // 'alive', 'dying', 'dead'
-    this.fallProgress = 0; // 0 = стоит, 0.45 = на коленях, 1 = лежит
-    this.fallAngle = (Math.random() - 0.5) * Math.PI * 2;
-    this.walkCycle = Math.random() * 10;
-    this.hasFlag = isFlagBearer;
-    this.bleedTimer = 0;
-    this.facing = side === 'A' ? 0 : Math.PI;
-    this.grenadeCooldown = 180 + Math.random() * 200;
+function createBodyState() {
+  // 'ok' | 'damaged' | 'severed'
+  return {
+    head: 'ok',
+    brain: 'ok',
+    torso: 'ok',
+    lArm: 'ok',
+    rArm: 'ok',
+    lLeg: 'ok',
+    rLeg: 'ok',
+    groin: 'ok'
+  };
+}
 
-    // Система ранений и расчленёнки
-    this.downed = false; // сбит с ног (ранение в ногу), но жив и продолжает стрелять лёжа/с колена!
-    this.wounds = [];    // текстовый лог ранений для инспектора
-    this.missingLimbs = { head: false, leftArm: false, rightArm: false, leftLeg: false, rightLeg: false };
-    this.chestGored = false; // открытые ткани корпуса при взрыве/крупном калибре
-
-    if (kind === 'infantry') {
-      this.hp = this.maxHp = this.cfg.hp;
-      this.speed = this.cfg.speed;
-      this.reloadTimer = Math.random() * this.cfg.reload;
-    } else if (kind === 'vehicle') {
-      this.hp = this.maxHp = this.cfg.vehHp;
-      this.speed = this.cfg.vehSpeed;
-      this.reloadTimer = 40;
-    } else if (kind === 'artillery') {
-      this.hp = this.maxHp = 180;
-      this.speed = 0.25;
-      this.reloadTimer = 60 + Math.random() * 100;
-    }
+function spawnWave(clearAll = true) {
+  if (clearAll) {
+    units = [];
+    projectiles = [];
+    particles = [];
+    decals = [];
+    severedParts = [];
+    selectedUnit = null;
+    document.getElementById('inspector').style.display = 'none';
+    unitIdCounter = 1;
+    buildTrenches();
   }
 
-  inTrench() {
-    if (this.kind !== 'infantry') return false;
-    for (let t of trenches) {
-      if (t.side === this.side && t.contains(this.x, this.y)) return true;
-    }
-    return false;
-  }
+  const configs = [
+    { side: 1, key: f1Sel.value, inf: +document.getElementById('f1-inf').value, veh: +document.getElementById('f1-veh').value, art: +document.getElementById('f1-art').value },
+    { side: 2, key: f2Sel.value, inf: +document.getElementById('f2-inf').value, veh: +document.getElementById('f2-veh').value, art: +document.getElementById('f2-art').value }
+  ];
 
-  update() {
-    if (this.state === 'dead') return;
+  configs.forEach(cfg => {
+    const fac = FACTIONS[cfg.key];
+    const baseX = cfg.side === 1 ? 260 : WORLD_W - 260;
+    const dir = cfg.side === 1 ? 1 : -1;
 
-    // Анимация смерти: плавное падение на колени (0..0.45) и затем на землю (0.45..1.0)
-    if (this.state === 'dying') {
-      const speedStep = this.fallProgress < 0.45 ? 0.022 : 0.015;
-      this.fallProgress += speedStep;
-      this.bleedTimer++;
-      if (this.kind === 'infantry' && this.bleedTimer % 4 === 0) {
-        spawnDecal('blood', this.x + (Math.random() - 0.5) * 7, this.y + (Math.random() - 0.5) * 7, 2 + this.fallProgress * 5);
-      } else if (this.kind === 'vehicle' && this.cfg.vehType !== 'cavalry' && this.bleedTimer % 3 === 0) {
-        particles.push({
-          x: this.x, y: this.y, z: 14,
-          vx: (Math.random() - 0.5) * 0.8, vy: -0.5, vz: 0.8 + Math.random(),
-          size: 7 + Math.random() * 6, alpha: 0.7, color: '#1f2937', type: 'smoke'
-        });
-      }
-      if (this.fallProgress >= 1) {
-        this.fallProgress = 1;
-        this.state = 'dead';
-      }
-      return;
-    }
-
-    // Если боец ранен в ногу (downed), он медленно опускается на колено/землю и кровоточит
-    if (this.downed) {
-      if (this.fallProgress < 0.72) this.fallProgress += 0.03;
-      this.bleedTimer++;
-      if (this.bleedTimer % 18 === 0) {
-        spawnDecal('blood', this.x + (Math.random() - 0.5) * 5, this.y + (Math.random() - 0.5) * 5, 2.5);
-        this.hp -= 1.2; // медленная кровопотеря при тяжёлом ранении ноги
-        if (this.hp <= 0) {
-          this.state = 'dying';
-          return;
-        }
-      }
+    // Пехота (включая знаменосца и санитаров)
+    for (let i = 0; i < cfg.inf; i++) {
+      const isFlag = (i === 0 && !units.some(u => u.side === cfg.side && u.isFlag && u.alive));
+      const isMedic = (!isFlag && i % 10 === 2); // Каждый 10-й боец — санитар
+      const spreadX = baseX + dir * (40 + Math.random() * 280);
+      const spreadY = 120 + Math.random() * (WORLD_H - 240);
+      units.push({
+        id: unitIdCounter++,
+        side: cfg.side,
+        type: 'infantry',
+        isFlag,
+        isMedic,
+        factionKey: cfg.key,
+        faction: fac,
+        x: spreadX,
+        y: spreadY,
+        vx: 0, vy: 0,
+        hp: fac.hp,
+        maxHp: fac.hp,
+        alive: true,
+        downed: false,
+        bleeding: 0,
+        bandaged: false,
+        cooldown: Math.random() * 30,
+        grenadeCd: 180 + Math.random() * 240,
+        angle: dir === 1 ? 0 : Math.PI,
+        trenchSlot: null,
+        retreating: false,
+        body: createBodyState(),
+        wounds: []
+      });
     }
 
-    let moraleBoost = 1;
-    for (let f of flags) {
-      if (f.side === this.side && f.carrier && Math.hypot(f.x - this.x, f.y - this.y) < 135) {
-        moraleBoost = 1.35;
-        break;
-      }
+    // Бронетехника
+    for (let i = 0; i < cfg.veh; i++) {
+      units.push({
+        id: unitIdCounter++,
+        side: cfg.side,
+        type: 'vehicle',
+        factionKey: cfg.key,
+        faction: fac,
+        x: baseX - dir * (30 + Math.random() * 120),
+        y: 140 + (i + 0.5) * ((WORLD_H - 280) / Math.max(1, cfg.veh)),
+        hp: 460,
+        maxHp: 460,
+        alive: true,
+        downed: false,
+        bleeding: 0,
+        cooldown: Math.random() * 25,
+        angle: dir === 1 ? 0 : Math.PI,
+        retreating: false,
+        wounds: []
+      });
     }
-
-    // Подбор упавшего знамени (только здоровый на ногах боец)
-    if (this.kind === 'infantry' && !this.hasFlag && !this.downed) {
-      for (let f of flags) {
-        if (f.side === this.side && !f.carrier && Math.hypot(f.x - this.x, f.y - this.y) < 120) {
-          let ang = Math.atan2(f.y - this.y, f.x - this.x);
-          this.facing = ang;
-          this.x += Math.cos(ang) * this.speed * 1.25;
-          this.y += Math.sin(ang) * this.speed * 1.25;
-          this.walkCycle += 0.2;
-          return;
-        }
-      }
-    }
-
-    // Поиск ближайшего врага
-    let nearest = null;
-    let minDist = Infinity;
-    for (let other of units) {
-      if (other.side !== this.side && other.state === 'alive') {
-        let d = Math.hypot(other.x - this.x, other.y - this.y);
-        if (d < minDist) {
-          minDist = d;
-          nearest = other;
-        }
-      }
-    }
-    if (!nearest) return;
-
-    let angle = Math.atan2(nearest.y - this.y, nearest.x - this.x);
-    this.facing = angle;
 
     // Артиллерия
-    if (this.kind === 'artillery') {
-      if (minDist > this.cfg.artRange * 0.9) {
-        this.x += Math.cos(angle) * this.speed;
-        this.y += Math.sin(angle) * this.speed;
-      }
-      if (this.reloadTimer > 0) this.reloadTimer -= moraleBoost;
-      else if (minDist <= this.cfg.artRange && minDist > 90) {
-        this.fireArtillery(nearest.x, nearest.y);
-        this.reloadTimer = this.cfg.artReload * (0.85 + Math.random() * 0.3);
-      }
-      return;
-    }
-
-    // Кавалерия и бронетехника
-    if (this.kind === 'vehicle') {
-      let isCavalry = this.cfg.vehType === 'cavalry';
-      let desiredRange = isCavalry ? 22 : (this.cfg.vehType === 'tank' ? 260 : 310);
-
-      if (minDist > desiredRange) {
-        this.x += Math.cos(angle) * this.speed;
-        this.y += Math.sin(angle) * this.speed;
-        this.walkCycle += 0.28;
-      }
-
-      if (isCavalry && minDist < 28) {
-        if (this.reloadTimer <= 0) {
-          nearest.takeDamage(this.cfg.vehDmg, angle, true);
-          playSound('sword');
-          this.reloadTimer = 28;
-        }
-      } else if (!isCavalry && minDist <= 380) {
-        if (this.reloadTimer <= 0) {
-          if (this.cfg.vehType === 'tank') {
-            this.fireShell(nearest.x, nearest.y, 12, 36, this.cfg.vehDmg, 'cannon');
-            this.reloadTimer = 135;
-          } else {
-            this.shootBullet(angle, 16, this.cfg.vehDmg, 0.08, 'auto');
-            this.reloadTimer = 14;
-          }
-        }
-      }
-      if (this.reloadTimer > 0) this.reloadTimer--;
-      this.keepBounds();
-      return;
-    }
-
-    // --- ЛОГИКА ПЕХОТЫ ---
-    let insideTrench = this.inTrench();
-    let preferredDist = this.hasFlag ? this.cfg.range * 0.78 : this.cfg.range * 0.65;
-    let holdPosition = this.downed || (insideTrench && minDist <= this.cfg.range * 1.05);
-
-    if (!holdPosition && minDist > preferredDist) {
-      this.x += Math.cos(angle) * this.speed;
-      this.y += Math.sin(angle) * this.speed;
-      this.walkCycle += 0.18;
-    } else if (this.downed && minDist > this.cfg.range * 0.95) {
-      // Раненый в ногу медленно ползёт вперёд, если враг далеко
-      this.x += Math.cos(angle) * (this.speed * 0.22);
-      this.y += Math.sin(angle) * (this.speed * 0.22);
-    } else if (!this.downed && minDist < 22 && !this.hasFlag) {
-      if (this.reloadTimer <= 0) {
-        nearest.takeDamage(35, angle, true);
-        playSound('sword');
-        this.reloadTimer = 42;
-      }
-    }
-
-    // Бросок гранаты
-    if (this.cfg.hasGrenades && !this.hasFlag && !this.missingLimbs.rightArm) {
-      this.grenadeCooldown--;
-      if (this.grenadeCooldown <= 0 && minDist > 75 && minDist < 185) {
-        this.fireShell(nearest.x, nearest.y, 5.5, 32, 110, 'grenade');
-        this.grenadeCooldown = 360 + Math.random() * 240;
-      }
-    }
-
-    // Стрельба (даже если боец упал от ранения в ногу — он продолжает отстреливаться!)
-    if (this.reloadTimer > 0) {
-      this.reloadTimer -= moraleBoost;
-    } else if (!this.hasFlag && !this.missingLimbs.rightArm && minDist <= this.cfg.range) {
-      // Раненый в ногу или без левой руки стреляет чуть менее точно
-      let woundPenalty = (this.downed ? 1.45 : 1) * (this.missingLimbs.leftArm ? 1.6 : 1);
-      this.shootBullet(angle, this.cfg.bulletSpeed, this.cfg.damage, this.cfg.accuracy * woundPenalty, this.cfg.sound);
-      this.reloadTimer = this.cfg.reload * (0.85 + Math.random() * 0.3);
-    }
-
-    // Отталкивание от союзников
-    if (!this.downed) {
-      for (let other of units) {
-        if (other !== this && other.state === 'alive' && other.kind === 'infantry' && !other.downed) {
-          let dx = this.x - other.x;
-          let dy = this.y - other.y;
-          let d = Math.hypot(dx, dy);
-          if (d < 12 && d > 0) {
-            this.x += (dx / d) * 0.45;
-            this.y += (dy / d) * 0.45;
-          }
-        }
-      }
-    }
-
-    this.keepBounds();
-  }
-
-  keepBounds() {
-    this.x = Math.max(25, Math.min(W - 25, this.x));
-    this.y = Math.max(30, Math.min(H - 25, this.y));
-  }
-
-  shootBullet(angle, speed, damage, acc, snd) {
-    let spread = (Math.random() - 0.5) * acc;
-    let finalAngle = angle + spread;
-    let gunHeight = this.downed ? 6 : 14;
-    let muzzleX = this.x + Math.cos(finalAngle) * 11;
-    let muzzleY = this.y + Math.sin(finalAngle) * 11;
-
-    bullets.push({
-      x: muzzleX, y: muzzleY, z: gunHeight,
-      vx: Math.cos(finalAngle) * speed,
-      vy: Math.sin(finalAngle) * speed,
-      side: this.side,
-      damage: damage,
-      era: this.cfg.era,
-      life: Math.ceil(this.cfg.range / speed) + 6
-    });
-
-    if (Math.random() < 0.45) playSound(snd);
-
-    if (this.cfg.smoke) {
-      for (let i = 0; i < 6; i++) {
-        particles.push({
-          x: muzzleX, y: muzzleY, z: gunHeight,
-          vx: Math.cos(finalAngle) * (1 + Math.random() * 2) + (Math.random() - 0.5),
-          vy: Math.sin(finalAngle) * (1 + Math.random() * 2) + (Math.random() - 0.5),
-          vz: 0.2 + Math.random() * 0.3,
-          size: 4 + Math.random() * 5, alpha: 0.75, color: '#e5e7eb', type: 'smoke'
-        });
-      }
-    } else {
-      particles.push({
-        x: muzzleX, y: muzzleY, z: gunHeight,
-        vx: 0, vy: 0, vz: 0, size: 5, alpha: 1, color: '#fef08a', type: 'flash'
+    for (let i = 0; i < cfg.art; i++) {
+      units.push({
+        id: unitIdCounter++,
+        side: cfg.side,
+        type: 'artillery',
+        factionKey: cfg.key,
+        faction: fac,
+        x: cfg.side === 1 ? 85 + (i % 2) * 35 : WORLD_W - 85 - (i % 2) * 35,
+        y: 130 + (i + 0.5) * ((WORLD_H - 260) / Math.max(1, cfg.art)),
+        hp: 150,
+        maxHp: 150,
+        alive: true,
+        downed: false,
+        bleeding: 0,
+        cooldown: 60 + Math.random() * 90,
+        angle: dir === 1 ? 0 : Math.PI,
+        retreating: false,
+        wounds: []
       });
     }
-  }
+  });
 
-  fireArtillery(tx, ty) {
-    playSound('cannon');
-    for (let i = 0; i < 12; i++) {
-      particles.push({
-        x: this.x + Math.cos(this.facing) * 16, y: this.y + Math.sin(this.facing) * 16, z: 12,
-        vx: Math.cos(this.facing) * (2 + Math.random() * 3) + (Math.random() - 0.5) * 2,
-        vy: Math.sin(this.facing) * (2 + Math.random() * 3) + (Math.random() - 0.5) * 2,
-        vz: 0.4 + Math.random() * 0.5,
-        size: 6 + Math.random() * 6, alpha: 0.85, color: '#d1d5db', type: 'smoke'
-      });
-    }
-    this.fireShell(tx, ty, 7.5, this.cfg.artRadius, this.cfg.artDmg, this.cfg.artType);
-  }
-
-  fireShell(tx, ty, speed, blastRadius, blastDmg, shellType) {
-    let scatter = shellType === 'grenade' ? 28 : 55;
-    let destX = tx + (Math.random() - 0.5) * scatter;
-    let destY = ty + (Math.random() - 0.5) * scatter;
-    let dist = Math.hypot(destX - this.x, destY - this.y);
-    let flightTime = Math.max(18, Math.floor(dist / speed));
-
-    shells.push({
-      x: this.x, y: this.y, z: 12,
-      vx: (destX - this.x) / flightTime,
-      vy: (destY - this.y) / flightTime,
-      vz: flightTime * 0.14,
-      gravity: 0.28,
-      side: this.side,
-      radius: blastRadius,
-      damage: blastDmg,
-      type: shellType,
-      timer: flightTime
-    });
-  }
-
-  takeDamage(dmg, hitAngle, isMelee = false, isExplosion = false) {
-    if (this.state !== 'alive') return;
-
-    // Укрытие в окопе
-    if (!isMelee && !isExplosion && this.inTrench() && Math.random() < 0.65) {
-      particles.push({
-        x: this.x, y: this.y, z: 8,
-        vx: (Math.random() - 0.5) * 2, vy: (Math.random() - 0.5) * 2, vz: 1.5,
-        size: 2.5, alpha: 0.9, color: '#92400e', type: 'dirt'
-      });
-      return;
-    }
-
-    // Определение зоны попадания для пехоты
-    if (this.kind === 'infantry') {
-      const zoneRoll = Math.random();
-      let actualDmg = dmg;
-
-      if (isExplosion) {
-        actualDmg = dmg;
-        this.wounds.push('Осколочное ранение');
-        if (Math.random() < 0.55 && !this.missingLimbs.leftLeg) {
-          this.missingLimbs.leftLeg = true;
-          this.downed = true;
-          this.wounds.push('Оторвана левая нога');
-          spawnGib(this.x, this.y, hitAngle, 'leg', this.cfg.pants);
-        }
-        if (Math.random() < 0.45 && !this.missingLimbs.leftArm) {
-          this.missingLimbs.leftArm = true;
-          this.wounds.push('Оторвана левая рука');
-          spawnGib(this.x, this.y, hitAngle, 'arm', this.cfg.uniform);
-        }
-        if (dmg > 85) {
-          this.chestGored = true;
-          this.wounds.push('Пробитие грудной клетки');
-          spawnGib(this.x, this.y, hitAngle, 'organ', '#991b1b');
-        }
-      } else if (zoneRoll < 0.14) {
-        // Попадание в голову
-        actualDmg = dmg * 2.2;
-        this.wounds.push('Ранение в голову');
-        if (actualDmg >= this.hp && dmg >= 65 && !this.missingLimbs.head) {
-          this.missingLimbs.head = true;
-          this.wounds.push('Голова разрушена');
-          spawnGib(this.x, this.y, hitAngle, 'head', '#fca5a5');
-        }
-      } else if (zoneRoll < 0.42) {
-        // Попадание в ногу -> боец падает, но продолжает стрелять!
-        actualDmg = dmg * 0.65;
-        if (!this.downed) {
-          this.downed = true;
-          this.fallProgress = 0.35; // сразу падает на колено
-          this.wounds.push('Прострелена нога (ведёт бой с земли)');
-        } else {
-          this.wounds.push('Повторное ранение в ноги');
-        }
-        if (dmg >= 75 && !this.missingLimbs.leftLeg) {
-          this.missingLimbs.leftLeg = true;
-          this.wounds.push('Травматическая ампутация ноги');
-          spawnGib(this.x, this.y, hitAngle, 'leg', this.cfg.pants);
-        }
-      } else if (zoneRoll < 0.66) {
-        // Попадание в руку
-        actualDmg = dmg * 0.7;
-        if (!this.missingLimbs.leftArm) {
-          if (dmg >= 65) {
-            this.missingLimbs.leftArm = true;
-            this.wounds.push('Оторвана левая рука');
-            spawnGib(this.x, this.y, hitAngle, 'arm', this.cfg.uniform);
-          } else {
-            this.wounds.push('Ранение левой руки');
-          }
-        } else if (!this.missingLimbs.rightArm && dmg >= 70) {
-          this.missingLimbs.rightArm = true;
-          this.wounds.push('Оторвана правая рука (не может стрелять)');
-          spawnGib(this.x, this.y, hitAngle, 'arm', this.cfg.uniform);
-        } else {
-          this.wounds.push('Ранение плеча');
-        }
-      } else {
-        // Попадание в корпус
-        actualDmg = dmg;
-        this.wounds.push('Пулевое ранение корпуса');
-        if (dmg >= 80) {
-          this.chestGored = true;
-          spawnGib(this.x, this.y, hitAngle, 'organ', '#7f1d1d');
-        }
-      }
-
-      this.hp -= actualDmg;
-    } else {
-      this.hp -= dmg;
-    }
-
-    // Брызги крови
-    if (this.kind === 'infantry' || (this.kind === 'vehicle' && this.cfg.vehType === 'cavalry')) {
-      for (let i = 0; i < 8; i++) {
-        let spAng = hitAngle + (Math.random() - 0.5) * 1.2;
-        let spSpd = 1.4 + Math.random() * 3.5;
-        particles.push({
-          x: this.x, y: this.y, z: this.downed ? 6 : 12,
-          vx: Math.cos(spAng) * spSpd, vy: Math.sin(spAng) * spSpd, vz: 1 + Math.random() * 2.2,
-          size: 1.8 + Math.random() * 2.2, alpha: 1,
-          color: Math.random() > 0.3 ? '#991b1b' : '#dc2626', type: 'blood'
-        });
-      }
-      spawnDecal('blood', this.x, this.y, 3.5 + Math.random() * 3.5);
-    } else {
-      for (let i = 0; i < 6; i++) {
-        particles.push({
-          x: this.x, y: this.y, z: 12,
-          vx: (Math.random() - 0.5) * 4, vy: (Math.random() - 0.5) * 4, vz: 1 + Math.random() * 2,
-          size: 2, alpha: 1, color: '#facc15', type: 'flash'
-        });
-      }
-    }
-
-    if (this.hp <= 0) {
-      this.hp = 0;
-      this.state = 'dying';
-      this.fallAngle = hitAngle;
-      if (this.hasFlag) {
-        this.hasFlag = false;
-      }
-      if (this.kind === 'vehicle' && this.cfg.vehType !== 'cavalry') {
-        playSound('explosion');
-        spawnDecal('crater', this.x, this.y, 24);
-      }
-    }
-  }
-
-  draw() {
-    const p = projectRaw(this.x, this.y, 0);
-    const sc = p.scale;
-
-    ctx.save();
-    ctx.translate(p.sx, p.sy);
-
-    // Кольцо выделения, если боец выбран инспектором
-    if (selectedUnit === this) {
-      ctx.strokeStyle = '#facc15';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 14 * sc, 8 * sc, 0, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-
-    if (this.kind === 'vehicle') {
-      this.drawVehicle(sc);
-      ctx.restore();
-      return;
-    }
-    if (this.kind === 'artillery') {
-      this.drawArtillery(sc);
-      ctx.restore();
-      return;
-    }
-
-    // Тень под солдатом
-    ctx.fillStyle = 'rgba(0,0,0,0.38)';
-    ctx.beginPath();
-    ctx.ellipse(0, 0, (7 + this.fallProgress * 8) * sc, (4 + this.fallProgress * 3) * sc, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    const dirSign = Math.cos(this.facing) >= 0 ? 1 : -1;
-
-    if (!is3D) {
-      // 2D вид сверху
-      ctx.rotate(this.facing);
-      ctx.fillStyle = this.cfg.uniform;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, (6 + this.fallProgress * 6) * sc, 5 * sc, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      if (this.chestGored) {
-        ctx.fillStyle = '#991b1b';
-        ctx.beginPath(); ctx.arc(0, 0, 3 * sc, 0, Math.PI * 2); ctx.fill();
-      }
-
-      if (!this.missingLimbs.head) {
-        ctx.fillStyle = this.cfg.helmet;
-        ctx.beginPath();
-        ctx.arc((2 + this.fallProgress * 5) * sc, 0, 3.2 * sc, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      if (this.state === 'alive' && !this.hasFlag && !this.missingLimbs.rightArm) {
-        ctx.strokeStyle = '#1f2937';
-        ctx.lineWidth = 2 * sc;
-        ctx.beginPath();
-        ctx.moveTo(2 * sc, 3 * sc);
-        ctx.lineTo((this.cfg.era === '1812' ? 14 : 11) * sc, 3 * sc);
-        ctx.stroke();
-      }
-    } else {
-      // 3D изометрия с анимацией падения на колени и на землю
-      // Фаза 1 (fallProgress 0 -> 0.45): боец опускается на колени (высота ног сжимается, корпус наклоняется)
-      // Фаза 2 (fallProgress 0.45 -> 1.0): заваливается горизонтально на землю
-      const kneeFactor = Math.min(1, this.fallProgress / 0.45);
-      const lieFactor = Math.max(0, (this.fallProgress - 0.45) / 0.55);
-
-      const hipY = (-8 + kneeFactor * 5) * sc;
-      const bodyTilt = (kneeFactor * 0.28 + lieFactor * 1.29) * dirSign;
-
-      // Ноги (сгибаются в коленях при падении)
-      ctx.strokeStyle = this.cfg.pants;
-      ctx.lineWidth = 2.6 * sc;
-      const legSwing = (this.state === 'alive' && !this.downed) ? Math.sin(this.walkCycle) * 3 * sc : 0;
-
-      if (!this.missingLimbs.leftLeg) {
-        ctx.beginPath();
-        ctx.moveTo(-2 * sc, hipY);
-        if (kneeFactor > 0.2) {
-          // Согнутое колено
-          ctx.lineTo((-2 + dirSign * 3 * kneeFactor) * sc, hipY * 0.5);
-          ctx.lineTo(-3 * sc, 0);
-        } else {
-          ctx.lineTo((-2 + legSwing) * sc, 0);
-        }
-        ctx.stroke();
-      } else {
-        // Кровавая культя ноги
-        ctx.fillStyle = '#991b1b';
-        ctx.beginPath(); ctx.arc(-2 * sc, hipY + 2 * sc, 2 * sc, 0, Math.PI * 2); ctx.fill();
-      }
-
-      ctx.beginPath();
-      ctx.moveTo(2 * sc, hipY);
-      if (kneeFactor > 0.2) {
-        ctx.lineTo((2 + dirSign * 4 * kneeFactor) * sc, hipY * 0.4);
-        ctx.lineTo(1 * sc, 0);
-      } else {
-        ctx.lineTo((2 - legSwing) * sc, 0);
-      }
-      ctx.stroke();
-
-      // Поворот верхней части тела от таза (hipY)
-      ctx.translate(0, hipY);
-      ctx.rotate(bodyTilt);
-
-      // Туловище (мундир / гимнастёрка / броня)
-      ctx.fillStyle = this.cfg.uniform;
-      ctx.fillRect(-4.5 * sc, -10.5 * sc, 9 * sc, 10.5 * sc);
-
-      // Ремни / петлицы
-      ctx.strokeStyle = this.cfg.trim;
-      ctx.lineWidth = 1.2 * sc;
-      ctx.beginPath(); ctx.moveTo(-4 * sc, -9.5 * sc); ctx.lineTo(4 * sc, -1 * sc); ctx.stroke();
-
-      // Повреждение корпуса (кровь и открытые ткани при тяжёлом попадании)
-      if (this.chestGored) {
-        ctx.fillStyle = '#7f1d1d';
-        ctx.beginPath(); ctx.ellipse(dirSign * 1.5 * sc, -5.5 * sc, 3 * sc, 3.8 * sc, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#ef4444';
-        ctx.beginPath(); ctx.arc(dirSign * 1.5 * sc, -5.5 * sc, 1.4 * sc, 0, Math.PI * 2); ctx.fill();
-      }
-
-      // Кровавое пятно на одежде при любом ранении
-      if (this.wounds.length > 0) {
-        ctx.fillStyle = 'rgba(153, 27, 27, 0.75)';
-        ctx.beginPath(); ctx.arc(-dirSign * 1.5 * sc, -4 * sc, 2.2 * sc, 0, Math.PI * 2); ctx.fill();
-      }
-
-      // Голова и головной убор эпохи
-      if (!this.missingLimbs.head) {
-        ctx.fillStyle = '#fed7aa';
-        ctx.beginPath(); ctx.arc(0, -13.5 * sc, 3.3 * sc, 0, Math.PI * 2); ctx.fill();
-
-        if (this.cfg.era === '1812') {
-          ctx.fillStyle = this.cfg.helmet; // Кивер
-          ctx.fillRect(-3.5 * sc, -19.5 * sc, 7 * sc, 5 * sc);
-        } else if (this.cfg.era === '1945') {
-          ctx.fillStyle = this.cfg.helmet; // Каска СШ-40 / Штальхельм
-          ctx.beginPath(); ctx.arc(0, -14.5 * sc, 3.9 * sc, Math.PI, 0); ctx.fill();
-        } else {
-          ctx.fillStyle = this.cfg.helmet; // Современный шлем
-          ctx.beginPath(); ctx.arc(0, -14 * sc, 4 * sc, Math.PI * 0.9, Math.PI * 0.1); ctx.fill();
-        }
-      } else {
-        ctx.fillStyle = '#991b1b';
-        ctx.beginPath(); ctx.arc(0, -11 * sc, 2.5 * sc, 0, Math.PI * 2); ctx.fill();
-      }
-
-      // Оружие в руках (если жив, не знаменосец и цела правая рука — даже если лежит с простреленной ногой!)
-      if (this.state === 'alive' && !this.hasFlag && !this.missingLimbs.rightArm) {
-        const gunLen = this.cfg.era === '1812' ? 15 : (this.cfg.era === '1945' ? 12 : 10);
-        ctx.strokeStyle = this.cfg.era === '2026' ? '#111827' : '#78350f';
-        ctx.lineWidth = 2 * sc;
-        ctx.beginPath();
-        ctx.moveTo(0, -6.5 * sc);
-        ctx.lineTo(dirSign * gunLen * sc, -6.5 * sc);
-        ctx.stroke();
-      }
-    }
-
-    ctx.restore();
-  }
-
-  drawVehicle(sc) {
-    const dir = Math.cos(this.facing) >= 0 ? 1 : -1;
-    if (this.cfg.vehType === 'cavalry') {
-      ctx.rotate(this.fallProgress * (Math.PI / 2) * dir);
-      const gallop = this.state === 'alive' ? Math.sin(this.walkCycle) * 4 * sc : 0;
-      ctx.fillStyle = 'rgba(0,0,0,0.35)';
-      ctx.beginPath(); ctx.ellipse(0, 0, 14 * sc, 5 * sc, 0, 0, Math.PI * 2); ctx.fill();
-
-      ctx.strokeStyle = '#451a03'; ctx.lineWidth = 2.5 * sc;
-      ctx.beginPath();
-      ctx.moveTo(-8 * sc, -10 * sc); ctx.lineTo((-10 + gallop) * sc, 0);
-      ctx.moveTo(8 * sc, -10 * sc); ctx.lineTo((10 - gallop) * sc, 0);
-      ctx.stroke();
-
-      ctx.fillStyle = '#78350f'; ctx.fillRect(-11 * sc, -18 * sc, 22 * sc, 9 * sc);
-      ctx.beginPath();
-      ctx.moveTo(dir * 9 * sc, -18 * sc); ctx.lineTo(dir * 16 * sc, -25 * sc);
-      ctx.lineTo(dir * 19 * sc, -21 * sc); ctx.lineTo(dir * 11 * sc, -13 * sc);
-      ctx.fill();
-
-      ctx.fillStyle = this.cfg.uniform; ctx.fillRect(-4 * sc, -28 * sc, 8 * sc, 11 * sc);
-      ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(0, -31 * sc, 3.8 * sc, 0, Math.PI * 2); ctx.fill();
-
-      if (this.state === 'alive') {
-        ctx.strokeStyle = '#e5e7eb'; ctx.lineWidth = 2 * sc;
-        ctx.beginPath(); ctx.moveTo(dir * 3 * sc, -24 * sc); ctx.lineTo(dir * 18 * sc, -32 * sc); ctx.stroke();
-      }
-    } else {
-      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(-20 * sc, -4 * sc, 40 * sc, 8 * sc);
-      ctx.fillStyle = '#111827'; ctx.fillRect(-18 * sc, -7 * sc, 36 * sc, 7 * sc);
-      ctx.fillStyle = this.state === 'alive' ? this.cfg.uniform : '#374151';
-      ctx.fillRect(-17 * sc, -16 * sc, 34 * sc, 10 * sc);
-      ctx.fillStyle = this.state === 'alive' ? this.cfg.trim : '#1f2937';
-      ctx.fillRect(-9 * sc, -23 * sc, 18 * sc, 7 * sc);
-      ctx.strokeStyle = '#1f2937'; ctx.lineWidth = (this.cfg.vehType === 'tank' ? 3.5 : 2.2) * sc;
-      ctx.beginPath(); ctx.moveTo(0, -19.5 * sc); ctx.lineTo(dir * 26 * sc, -19.5 * sc); ctx.stroke();
-    }
-  }
-
-  drawArtillery(sc) {
-    const dir = Math.cos(this.facing) >= 0 ? 1 : -1;
-    ctx.strokeStyle = '#78350f'; ctx.lineWidth = 3 * sc;
-    ctx.beginPath(); ctx.moveTo(-dir * 12 * sc, 0); ctx.lineTo(dir * 4 * sc, -9 * sc); ctx.stroke();
-    ctx.strokeStyle = this.cfg.era === '1812' ? '#b45309' : '#374151'; ctx.lineWidth = 4.5 * sc;
-    ctx.beginPath(); ctx.moveTo(-dir * 3 * sc, -9 * sc); ctx.lineTo(dir * 16 * sc, -14 * sc); ctx.stroke();
-    ctx.strokeStyle = '#451a03'; ctx.lineWidth = 2.5 * sc;
-    ctx.beginPath(); ctx.arc(0, -6 * sc, 6 * sc, 0, Math.PI * 2); ctx.stroke();
-    if (this.state === 'alive') {
-      ctx.fillStyle = this.cfg.uniform; ctx.fillRect(-dir * 12 * sc - 3 * sc, -16 * sc, 6 * sc, 12 * sc);
-      ctx.fillStyle = '#fed7aa'; ctx.beginPath(); ctx.arc(-dir * 12 * sc, -19 * sc, 2.8 * sc, 0, Math.PI * 2); ctx.fill();
-    }
+  if (clearAll) {
+    initialCounts[1] = Math.max(1, units.filter(u => u.side === 1).length);
+    initialCounts[2] = Math.max(1, units.filter(u => u.side === 2).length);
+  } else {
+    initialCounts[1] = Math.max(initialCounts[1], units.filter(u => u.side === 1 && u.alive).length);
+    initialCounts[2] = Math.max(initialCounts[2], units.filter(u => u.side === 2 && u.alive).length);
   }
 }
 
-// ================= ИНСПЕКТОР СОЛДАТА =================
-function updateInspector() {
-  const box = document.getElementById('inspector');
-  if (!selectedUnit) {
-    box.style.display = 'none';
+function addBloodDecal(x, y, r = 5) {
+  if (decals.length > 900) decals.shift();
+  decals.push({ x, y, r, alpha: 0.55 + Math.random() * 0.35 });
+}
+
+function spawnSeveredPart(x, y, partType, color) {
+  if (severedParts.length > 450) severedParts.shift();
+  const ang = Math.random() * Math.PI * 2;
+  const spd = 1.8 + Math.random() * 3.8;
+  severedParts.push({
+    x, y, z: 12,
+    vx: Math.cos(ang) * spd,
+    vy: Math.sin(ang) * spd,
+    vz: 2.5 + Math.random() * 3.5,
+    rot: Math.random() * Math.PI * 2,
+    vrot: (Math.random() - 0.5) * 0.3,
+    partType, // 'arm' | 'leg' | 'head' | 'brain' | 'groin'
+    color
+  });
+}
+
+function applyAnatomyDamage(u, dmg, isExplosive = false) {
+  if (u.type !== 'infantry') {
+    u.hp -= dmg;
+    if (dmg > 45 && u.wounds.length < 6) u.wounds.push("Пробитие брони");
+    if (u.hp <= 0) {
+      u.hp = 0;
+      u.alive = false;
+      playExplosion();
+      for (let k = 0; k < 14; k++) {
+        particles.push({
+          x: u.x + (Math.random()-0.5)*25,
+          y: u.y + (Math.random()-0.5)*25,
+          z: 5 + Math.random()*15,
+          vx: (Math.random()-0.5)*3, vy: (Math.random()-0.5)*3, vz: 1 + Math.random()*3,
+          r: 8 + Math.random()*12, color: k % 2 ? '#f97316' : '#334155', life: 45
+        });
+      }
+    }
     return;
   }
-  box.style.display = 'block';
-  const u = selectedUnit;
-  const typeLabel = u.kind === 'infantry' ? (u.hasFlag ? 'Знаменосец' : 'Пехотинец') : (u.kind === 'vehicle' ? 'Техника / Кав.' : 'Артиллерия');
-  document.getElementById('inspTitle').textContent = `${typeLabel} #${u.idNum}`;
-  document.getElementById('inspFaction').innerHTML = `Фракция: <strong>${u.cfg.name}</strong>`;
 
-  let statusText = '<span style="color:#4ade80">В строю</span>';
-  if (u.state === 'dead') statusText = '<span style="color:#f87171">Убит</span>';
-  else if (u.state === 'dying') statusText = '<span style="color:#fb923c">Падает на колени (агония)</span>';
-  else if (u.downed) statusText = '<span style="color:#facc15">Ранен в ногу — ведёт огонь лёжа</span>';
+  u.hp -= dmg;
+  const roll = Math.random();
+  const heavyHit = isExplosive || dmg >= 38;
 
-  document.getElementById('inspStatus').innerHTML = `Состояние: ${statusText}`;
-  document.getElementById('inspHp').innerHTML = `Здоровье: <strong>${Math.ceil(u.hp)} / ${u.maxHp}</strong>`;
-
-  const wDiv = document.getElementById('inspWounds');
-  if (u.wounds.length === 0) {
-    wDiv.innerHTML = '<span class="ok-tag">Без ранений</span>';
+  if (roll < 0.14) {
+    // Голова и мозги
+    if (heavyHit && u.body.head !== 'severed') {
+      u.body.head = 'severed';
+      u.body.brain = 'severed';
+      u.hp = 0;
+      u.wounds.push("Голова разнесена (вылет мозгов)");
+      spawnSeveredPart(u.x, u.y, 'brain', '#f472b6');
+      spawnSeveredPart(u.x, u.y, 'brain', '#ec4899');
+      spawnSeveredPart(u.x, u.y, 'head', u.faction.helm);
+      for (let i = 0; i < 8; i++) addBloodDecal(u.x + (Math.random()-0.5)*28, u.y + (Math.random()-0.5)*28, 4 + Math.random()*5);
+    } else {
+      u.body.head = 'damaged';
+      u.wounds.push("Ранение головы");
+    }
+  } else if (roll < 0.25) {
+    // Паховая область
+    if (heavyHit && u.body.groin !== 'severed') {
+      u.body.groin = 'severed';
+      u.bleeding += 0.14;
+      u.downed = true;
+      u.wounds.push("Травматическая ампутация паха");
+      spawnSeveredPart(u.x, u.y, 'groin', '#f5d0a9');
+      addBloodDecal(u.x, u.y, 8);
+    } else {
+      u.body.groin = 'damaged';
+      u.bleeding += 0.06;
+      u.wounds.push("Ранение паховой области");
+    }
+  } else if (roll < 0.45) {
+    // Левая / правая рука
+    const sideKey = Math.random() < 0.5 ? 'lArm' : 'rArm';
+    const label = sideKey === 'lArm' ? 'левой руки' : 'правой руки';
+    if (heavyHit && u.body[sideKey] !== 'severed') {
+      u.body[sideKey] = 'severed';
+      u.bleeding += 0.08;
+      u.wounds.push(`Оторвана ${sideKey === 'lArm' ? 'левая рука' : 'правая рука'}`);
+      spawnSeveredPart(u.x, u.y, 'arm', u.faction.body);
+    } else if (u.body[sideKey] === 'ok') {
+      u.body[sideKey] = 'damaged';
+      u.bleeding += 0.03;
+      u.wounds.push(`Ранение ${label}`);
+    }
+  } else if (roll < 0.68) {
+    // Левая / правая нога
+    const sideKey = Math.random() < 0.5 ? 'lLeg' : 'rLeg';
+    const label = sideKey === 'lLeg' ? 'левой ноги' : 'правой ноги';
+    if (heavyHit && u.body[sideKey] !== 'severed') {
+      u.body[sideKey] = 'severed';
+      u.downed = true;
+      u.bleeding += 0.10;
+      u.wounds.push(`Оторвана ${sideKey === 'lLeg' ? 'левая нога' : 'правая нога'}`);
+      spawnSeveredPart(u.x, u.y, 'leg', u.faction.body);
+    } else if (u.body[sideKey] === 'ok') {
+      u.body[sideKey] = 'damaged';
+      u.downed = true;
+      u.bleeding += 0.04;
+      u.wounds.push(`Перебита ${sideKey === 'lLeg' ? 'левая нога' : 'правая нога'}`);
+    }
   } else {
-    wDiv.innerHTML = u.wounds.map(w => `<span class="wound-tag">${w}</span>`).join('');
+    // Корпус
+    u.body.torso = 'damaged';
+    u.bleeding += isExplosive ? 0.09 : 0.04;
+    u.wounds.push(isExplosive ? "Осколочное ранение корпуса" : "Пулевое ранение корпуса");
+  }
+
+  addBloodDecal(u.x + (Math.random()-0.5)*10, u.y + (Math.random()-0.5)*10, 4 + Math.random()*4);
+
+  if (u.hp <= 0) {
+    u.hp = 0;
+    u.alive = false;
+    if (u.trenchSlot) { u.trenchSlot.occupant = null; u.trenchSlot = null; }
+  } else if (u.hp < u.maxHp * 0.42) {
+    u.downed = true;
   }
 }
 
-// ================= ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ =================
-function spawnDecal(type, x, y, radius) {
-  if (decals.length > 950) decals.shift();
-  decals.push({
-    type, x, y, r: radius,
-    color: type === 'crater'
-      ? 'rgba(20, 18, 16, 0.75)'
-      : (Math.random() > 0.4 ? 'rgba(127, 29, 29, 0.65)' : 'rgba(153, 27, 27, 0.55)')
-  });
-}
-
-function spawnGib(x, y, angle, type, color) {
-  if (gibs.length > 350) gibs.shift();
-  let sp = 1.4 + Math.random() * 3.5;
-  let ang = angle + (Math.random() - 0.5) * 1.5;
-  gibs.push({
-    x, y, z: 12,
-    vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, vz: 2 + Math.random() * 3.2,
-    rot: Math.random() * Math.PI * 2, vrot: (Math.random() - 0.5) * 0.35,
-    type, color, settled: false
-  });
-}
-
-function triggerExplosion(x, y, radius, damage) {
-  playSound('explosion');
-  spawnDecal('crater', x, y, radius * 0.7);
-  for (let i = 0; i < 20; i++) {
-    let ang = Math.random() * Math.PI * 2;
-    let spd = Math.random() * (radius * 0.14);
+function explodeAt(x, y, radius, maxDmg, attackerSide) {
+  playExplosion();
+  decals.push({ x, y, r: radius * 0.85, isCrater: true, alpha: 0.85 });
+  for (let i = 0; i < 16; i++) {
     particles.push({
-      x, y, z: 4,
-      vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, vz: 1.5 + Math.random() * 3.8,
-      size: 4 + Math.random() * 7, alpha: 1,
-      color: i % 3 === 0 ? '#f97316' : (i % 3 === 1 ? '#facc15' : '#374151'),
-      type: 'smoke'
+      x: x + (Math.random() - 0.5) * radius * 0.7,
+      y: y + (Math.random() - 0.5) * radius * 0.7,
+      z: 4 + Math.random() * 14,
+      vx: (Math.random() - 0.5) * 2.5,
+      vy: (Math.random() - 0.5) * 2.5,
+      vz: 1.2 + Math.random() * 2.8,
+      r: 8 + Math.random() * 14,
+      color: i % 3 === 0 ? '#facc15' : (i % 3 === 1 ? '#f97316' : '#334155'),
+      life: 32 + Math.random() * 18
     });
   }
+  units.forEach(u => {
+    if (!u.alive) return;
+    const d = Math.hypot(u.x - x, u.y - y);
+    if (d <= radius) {
+      const dmg = maxDmg * (1 - d / (radius * 1.15));
+      applyAnatomyDamage(u, dmg, true);
+    }
+  });
+}
+
+function updateSimulation() {
+  if (paused) return;
+
+  const s1Alive = units.filter(u => u.alive && u.side === 1);
+  const s2Alive = units.filter(u => u.alive && u.side === 2);
+
+  // Проверка режима "Догонялок" (бегство при потерях > 75%)
+  const retreatEnabled = document.getElementById('chk-retreat').checked;
+  if (retreatEnabled) {
+    if (s1Alive.length > 0 && s1Alive.length < initialCounts[1] * 0.25 && s2Alive.length > s1Alive.length * 1.6) {
+      s1Alive.forEach(u => u.retreating = true);
+    }
+    if (s2Alive.length > 0 && s2Alive.length < initialCounts[2] * 0.25 && s1Alive.length > s2Alive.length * 1.6) {
+      s2Alive.forEach(u => u.retreating = true);
+    }
+  }
+
+  // Баффы знаменосцев
+  const flagBearers = {
+    1: s1Alive.find(u => u.isFlag),
+    2: s2Alive.find(u => u.isFlag)
+  };
+
+  // Обновление юнитов
   for (let u of units) {
-    if (u.state === 'alive') {
-      let d = Math.hypot(u.x - x, u.y - y);
-      if (d <= radius) {
-        let falloff = 1 - (d / (radius * 1.2));
-        let ang = Math.atan2(u.y - y, u.x - x);
-        u.takeDamage(damage * falloff, ang, false, true);
+    if (!u.alive) continue;
+
+    // Кровопотеря
+    if (u.bleeding > 0 && !u.bandaged) {
+      u.hp -= u.bleeding;
+      if (Math.random() < 0.08) addBloodDecal(u.x, u.y, 3 + Math.random() * 3);
+      if (u.hp <= 0) {
+        u.hp = 0;
+        u.alive = false;
+        if (u.trenchSlot) { u.trenchSlot.occupant = null; u.trenchSlot = null; }
+        continue;
+      }
+    }
+
+    const enemies = u.side === 1 ? s2Alive : s1Alive;
+    const allies = u.side === 1 ? s1Alive : s2Alive;
+
+    // Логика бегства
+    if (u.retreating && u.type === 'infantry') {
+      if (u.trenchSlot) { u.trenchSlot.occupant = null; u.trenchSlot = null; }
+      const retreatX = u.side === 1 ? 30 : WORLD_W - 30;
+      const dx = retreatX - u.x;
+      u.angle = dx > 0 ? 0 : Math.PI;
+      const spd = u.downed ? 0.45 : 1.55;
+      u.x += Math.cos(u.angle) * spd;
+      if ((u.side === 1 && u.x <= 40) || (u.side === 2 && u.x >= WORLD_W - 40)) {
+        u.alive = false; // Сбежал с поля боя
+      }
+      continue;
+    }
+
+    // Логика САНИТАРА (лечит раненых союзников)
+    if (u.isMedic && !u.downed) {
+      let woundedAlly = null;
+      let bestDist = 420;
+      for (let a of allies) {
+        if (a !== u && a.type === 'infantry' && a.alive && (a.bleeding > 0 || a.hp < a.maxHp * 0.7) && !a.bandaged && a.body.head !== 'severed') {
+          const d = Math.hypot(a.x - u.x, a.y - u.y);
+          if (d < bestDist) { bestDist = d; woundedAlly = a; }
+        }
+      }
+      if (woundedAlly) {
+        const ang = Math.atan2(woundedAlly.y - u.y, woundedAlly.x - u.x);
+        u.angle = ang;
+        if (bestDist > 18) {
+          u.x += Math.cos(ang) * 1.45;
+          u.y += Math.sin(ang) * 1.45;
+        } else {
+          // Перевязка и жгут!
+          woundedAlly.bleeding = 0;
+          woundedAlly.bandaged = true;
+          woundedAlly.hp = Math.min(woundedAlly.maxHp, woundedAlly.hp + 35);
+          if (woundedAlly.body.lLeg === 'ok' && woundedAlly.body.rLeg === 'ok' && woundedAlly.body.groin !== 'severed') {
+            woundedAlly.downed = false;
+          }
+          woundedAlly.wounds.push("Жгут и перевязка (санитар)");
+          particles.push({ x: woundedAlly.x, y: woundedAlly.y, z: 18, vx: 0, vy: 0, vz: 0.7, r: 8, color: '#22c55e', life: 30 });
+        }
+        continue;
+      }
+    }
+
+    if (enemies.length === 0) continue;
+
+    // Поиск ближайшей цели
+    let target = null;
+    let minDist = Infinity;
+    for (let e of enemies) {
+      const d = Math.hypot(e.x - u.x, e.y - u.y);
+      if (d < minDist) { minDist = d; target = e; }
+    }
+    if (!target) continue;
+
+    const ang = Math.atan2(target.y - u.y, target.x - u.x);
+    u.angle = ang;
+
+    // Движение
+    if (u.type === 'infantry') {
+      // Попытка занять свободную ячейку траншеи
+      if (!u.trenchSlot && !u.downed && trenches.length > 0) {
+        for (let tr of trenches) {
+          if (tr.side === u.side) {
+            for (let sl of tr.slots) {
+              if (!sl.occupant && Math.hypot(sl.x - u.x, sl.y - u.y) < 320) {
+                sl.occupant = u;
+                u.trenchSlot = sl;
+                break;
+              }
+            }
+          }
+          if (u.trenchSlot) break;
+        }
+      }
+
+      if (u.trenchSlot) {
+        const td = Math.hypot(u.trenchSlot.x - u.x, u.trenchSlot.y - u.y);
+        if (td > 4) {
+          const tang = Math.atan2(u.trenchSlot.y - u.y, u.trenchSlot.x - u.x);
+          u.x += Math.cos(tang) * 1.25;
+          u.y += Math.sin(tang) * 1.25;
+        }
+      } else if (minDist > 210) {
+        const spd = u.downed ? 0.35 : 1.15;
+        u.x += Math.cos(ang) * spd;
+        u.y += Math.sin(ang) * spd;
+      }
+    } else if (u.type === 'vehicle' && minDist > 340) {
+      u.x += Math.cos(ang) * 0.85;
+      u.y += Math.sin(ang) * 0.85;
+    }
+
+    // Стрельба
+    let rate = u.type === 'artillery' ? 190 : (u.type === 'vehicle' ? 14 : u.faction.rate);
+    const fb = flagBearers[u.side];
+    if (fb && Math.hypot(fb.x - u.x, fb.y - u.y) < 260) rate *= 0.78;
+    if (u.downed) rate *= 1.45;
+
+    u.cooldown--;
+    const maxRange = u.type === 'artillery' ? 2300 : (u.type === 'vehicle' ? 780 : 540);
+    if (u.cooldown <= 0 && minDist <= maxRange) {
+      u.cooldown = rate + Math.random() * 8;
+      const spread = (1 - (u.faction.acc || 0.65)) * 0.28 + (u.downed ? 0.12 : 0);
+      const shotAng = ang + (Math.random() - 0.5) * spread;
+
+      if (u.type === 'artillery') {
+        playShot('artillery');
+        particles.push({ x: u.x + Math.cos(ang)*18, y: u.y + Math.sin(ang)*18, z: 10, vx: 0, vy: 0, vz: 0.4, r: 14, color: '#e2e8f0', life: 26 });
+        projectiles.push({
+          x: u.x, y: u.y, z: 10,
+          tx: target.x + (Math.random() - 0.5) * 90,
+          ty: target.y + (Math.random() - 0.5) * 90,
+          startX: u.x, startY: u.y,
+          progress: 0,
+          speed: 0.016,
+          side: u.side,
+          kind: 'shell'
+        });
+      } else if (u.type === 'vehicle') {
+        playShot('autocannon');
+        projectiles.push({
+          x: u.x + Math.cos(ang)*22, y: u.y + Math.sin(ang)*22, z: 12,
+          vx: Math.cos(shotAng) * 14, vy: Math.sin(shotAng) * 14,
+          side: u.side, kind: 'cannon', dmg: 44, life: 60
+        });
+      } else {
+        playShot('rifle');
+        projectiles.push({
+          x: u.x + Math.cos(ang)*10, y: u.y + Math.sin(ang)*10, z: u.downed ? 3 : 10,
+          vx: Math.cos(shotAng) * 12, vy: Math.sin(shotAng) * 12,
+          side: u.side, kind: 'bullet', dmg: 24 + Math.random() * 14, life: 48
+        });
+      }
+    }
+
+    // Гранаты у пехоты
+    if (u.type === 'infantry' && !u.downed && minDist < 230 && minDist > 60) {
+      u.grenadeCd--;
+      if (u.grenadeCd <= 0) {
+        u.grenadeCd = 360 + Math.random() * 240;
+        projectiles.push({
+          x: u.x, y: u.y, z: 10,
+          tx: target.x + (Math.random()-0.5)*30,
+          ty: target.y + (Math.random()-0.5)*30,
+          startX: u.x, startY: u.y,
+          progress: 0, speed: 0.032,
+          side: u.side, kind: 'grenade'
+        });
       }
     }
   }
-}
 
-function initBattle() {
-  units = []; bullets = []; shells = []; particles = []; decals = []; gibs = []; flags = []; trenches = [];
-  selectedUnit = null;
-  document.getElementById('inspector').style.display = 'none';
-
-  const fA = document.getElementById('factionA').value;
-  const fB = document.getElementById('factionB').value;
-  const countA = Math.min(180, Math.max(2, parseInt(document.getElementById('countA').value) || 40));
-  const countB = Math.min(180, Math.max(2, parseInt(document.getElementById('countB').value) || 40));
-  const vehA = Math.min(15, Math.max(0, parseInt(document.getElementById('vehA').value) || 0));
-  const vehB = Math.min(15, Math.max(0, parseInt(document.getElementById('vehB').value) || 0));
-  const artA = Math.min(8, Math.max(0, parseInt(document.getElementById('artA').value) || 0));
-  const artB = Math.min(8, Math.max(0, parseInt(document.getElementById('artB').value) || 0));
-
-  if (document.getElementById('trenchesChk').checked) {
-    trenches.push(new Trench(W * 0.34, H * 0.18, H * 0.44, 'A'));
-    trenches.push(new Trench(W * 0.34, H * 0.56, H * 0.82, 'A'));
-    trenches.push(new Trench(W * 0.66, H * 0.18, H * 0.44, 'B'));
-    trenches.push(new Trench(W * 0.66, H * 0.56, H * 0.82, 'B'));
-  }
-
-  let uid = 1;
-  // Сторона A
-  for (let i = 0; i < countA; i++) {
-    units.push(new Unit('A', 80 + Math.random() * (W * 0.25), 60 + Math.random() * (H - 120), fA, 'infantry', i === 0, uid++));
-  }
-  for (let i = 0; i < vehA; i++) {
-    units.push(new Unit('A', 70 + Math.random() * (W * 0.15), 80 + ((H - 160) / Math.max(1, vehA)) * i, fA, 'vehicle', false, uid++));
-  }
-  for (let i = 0; i < artA; i++) {
-    units.push(new Unit('A', 45, 100 + ((H - 200) / Math.max(1, artA)) * i, fA, 'artillery', false, uid++));
-  }
-  let bearerA = units.find(u => u.side === 'A' && u.hasFlag);
-  if (bearerA) {
-    let flagA = new Flag('A', bearerA.x, bearerA.y, fA);
-    flagA.carrier = bearerA;
-    flags.push(flagA);
-  }
-
-  // Сторона B
-  for (let i = 0; i < countB; i++) {
-    units.push(new Unit('B', W - 80 - Math.random() * (W * 0.25), 60 + Math.random() * (H - 120), fB, 'infantry', i === 0, uid++));
-  }
-  for (let i = 0; i < vehB; i++) {
-    units.push(new Unit('B', W - 70 - Math.random() * (W * 0.15), 80 + ((H - 160) / Math.max(1, vehB)) * i, fB, 'vehicle', false, uid++));
-  }
-  for (let i = 0; i < artB; i++) {
-    units.push(new Unit('B', W - 45, 100 + ((H - 200) / Math.max(1, artB)) * i, fB, 'artillery', false, uid++));
-  }
-  let bearerB = units.find(u => u.side === 'B' && u.hasFlag);
-  if (bearerB) {
-    let flagB = new Flag('B', bearerB.x, bearerB.y, fB);
-    flagB.carrier = bearerB;
-    flags.push(flagB);
-  }
-}
-
-function update() {
-  if (paused) return;
-
-  for (let u of units) u.update();
-  for (let f of flags) f.update();
-
-  for (let i = bullets.length - 1; i >= 0; i--) {
-    let b = bullets[i];
-    b.x += b.vx; b.y += b.vy; b.life--;
-    let hit = false;
-    for (let u of units) {
-      if (u.side !== b.side && u.state === 'alive') {
-        let hitBox = u.kind === 'vehicle' ? 18 : 10;
-        if (Math.hypot(u.x - b.x, u.y - b.y) < hitBox) {
-          u.takeDamage(b.damage, Math.atan2(b.vy, b.vx));
+  // Снаряды и пули
+  for (let i = projectiles.length - 1; i >= 0; i--) {
+    const p = projectiles[i];
+    if (p.kind === 'shell' || p.kind === 'grenade') {
+      p.progress += p.speed;
+      p.x = p.startX + (p.tx - p.startX) * p.progress;
+      p.y = p.startY + (p.ty - p.startY) * p.progress;
+      const arc = p.kind === 'shell' ? 190 : 55;
+      p.z = Math.sin(p.progress * Math.PI) * arc;
+      if (p.progress >= 1) {
+        if (p.kind === 'shell') explodeAt(p.tx, p.ty, 75, 130, p.side);
+        else explodeAt(p.tx, p.ty, 46, 85, p.side);
+        projectiles.splice(i, 1);
+      }
+    } else {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.life--;
+      let hit = false;
+      for (let u of units) {
+        if (!u.alive || u.side === p.side) continue;
+        const hitR = u.type === 'vehicle' ? 20 : 10;
+        if (Math.hypot(u.x - p.x, u.y - p.y) <= hitR) {
+          // Бонус укрытия в окопе
+          if (u.trenchSlot && Math.random() < 0.48 && p.kind === 'bullet') {
+            hit = true;
+            break;
+          }
+          applyAnatomyDamage(u, p.dmg, p.kind === 'cannon');
           hit = true;
           break;
         }
       }
-    }
-    if (hit || b.life <= 0 || b.x < 0 || b.x > W || b.y < 0 || b.y > H) bullets.splice(i, 1);
-  }
-
-  for (let i = shells.length - 1; i >= 0; i--) {
-    let s = shells[i];
-    s.x += s.vx; s.y += s.vy; s.z += s.vz; s.vz -= s.gravity; s.timer--;
-    if (s.timer <= 0 || s.z <= 0) {
-      triggerExplosion(s.x, s.y, s.radius, s.damage);
-      shells.splice(i, 1);
+      if (hit || p.life <= 0) projectiles.splice(i, 1);
     }
   }
 
-  for (let g of gibs) {
-    if (g.settled) continue;
-    g.x += g.vx; g.y += g.vy; g.z += g.vz; g.vz -= 0.25; g.rot += g.vrot;
-    if (Math.random() < 0.4) spawnDecal('blood', g.x, g.y, 1.5);
-    if (g.z <= 0) {
-      g.z = 0; g.vx *= 0.5; g.vy *= 0.5; g.vrot *= 0.5;
-      if (Math.hypot(g.vx, g.vy) < 0.15) { g.settled = true; spawnDecal('blood', g.x, g.y, 3.8); }
+  // Оторванные части тела и мозги
+  for (let sp of severedParts) {
+    if (sp.z > 0) {
+      sp.x += sp.vx;
+      sp.y += sp.vy;
+      sp.z += sp.vz;
+      sp.vz -= 0.25;
+      sp.rot += sp.vrot;
+      if (Math.random() < 0.35) addBloodDecal(sp.x, sp.y, 2.5);
+      if (sp.z <= 0) { sp.z = 0; addBloodDecal(sp.x, sp.y, 5); }
     }
   }
 
+  // Частицы
   for (let i = particles.length - 1; i >= 0; i--) {
-    let pt = particles[i];
-    pt.x += pt.vx; pt.y += pt.vy; pt.z += pt.vz;
-    if (pt.type === 'blood') {
-      pt.vz -= 0.22;
-      if (pt.z <= 0) { spawnDecal('blood', pt.x, pt.y, pt.size); particles.splice(i, 1); continue; }
-    } else if (pt.type === 'dirt') {
-      pt.vz -= 0.25;
-      if (pt.z <= 0) { particles.splice(i, 1); continue; }
-    } else if (pt.type === 'smoke') {
-      pt.size += 0.16; pt.alpha -= 0.015;
-    } else if (pt.type === 'flash') {
-      pt.alpha -= 0.35;
-    }
-    if (pt.alpha <= 0) particles.splice(i, 1);
+    const pt = particles[i];
+    pt.x += pt.vx;
+    pt.y += pt.vy;
+    pt.z += pt.vz;
+    pt.life--;
+    if (pt.life <= 0) particles.splice(i, 1);
   }
 
-  let aliveA = 0, aliveB = 0;
-  for (let u of units) {
-    if (u.state === 'alive') {
-      if (u.side === 'A') aliveA++;
-      else aliveB++;
-    }
-  }
-  const fA = FACTIONS[document.getElementById('factionA').value];
-  const fB = FACTIONS[document.getElementById('factionB').value];
-  document.getElementById('statLabelA').textContent = `${fA.short}: ${aliveA}`;
-  document.getElementById('statLabelB').textContent = `${fB.short}: ${aliveB}`;
-
-  if (selectedUnit) updateInspector();
+  document.getElementById('hud-s1').textContent = `${FACTIONS[f1Sel.value].name.split(' ')[0]}: ${s1Alive.length}`;
+  document.getElementById('hud-s2').textContent = `${FACTIONS[f2Sel.value].name.split(' ')[0]}: ${s2Alive.length}`;
 }
 
-function draw() {
-  ctx.fillStyle = is3D ? '#243020' : '#2b3826';
+function drawFlag(sx, sy, scale, flagType) {
+  const fw = 22 * scale;
+  const fh = 14 * scale;
+  ctx.strokeStyle = '#78350f';
+  ctx.lineWidth = 2.5 * scale;
+  ctx.beginPath();
+  ctx.moveTo(sx, sy);
+  ctx.lineTo(sx, sy - 34 * scale);
+  ctx.stroke();
+
+  const fx = sx;
+  const fy = sy - 34 * scale;
+  if (Array.isArray(flagType)) {
+    flagType.forEach((col, idx) => {
+      ctx.fillStyle = col;
+      ctx.fillRect(fx, fy + idx * (fh / 3), fw, fh / 3 + 0.5);
+    });
+  } else if (flagType === 'nato') {
+    ctx.fillStyle = '#1d4ed8';
+    ctx.fillRect(fx, fy, fw, fh);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.2 * scale;
+    ctx.beginPath();
+    ctx.arc(fx + fw/2, fy + fh/2, fh*0.26, 0, Math.PI*2);
+    ctx.moveTo(fx + fw/2 - fh*0.38, fy + fh/2); ctx.lineTo(fx + fw/2 + fh*0.38, fy + fh/2);
+    ctx.moveTo(fx + fw/2, fy + fh/2 - fh*0.38); ctx.lineTo(fx + fw/2, fy + fh/2 + fh*0.38);
+    ctx.stroke();
+  } else if (flagType === 'ussr') {
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(fx, fy, fw, fh);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(fx + 2*scale, fy + 2*scale, 4*scale, 4*scale);
+  } else if (flagType === 'france_v') {
+    ['#1d4ed8', '#ffffff', '#dc2626'].forEach((c, idx) => {
+      ctx.fillStyle = c;
+      ctx.fillRect(fx + idx * (fw/3), fy, fw/3 + 0.5, fh);
+    });
+  } else {
+    ctx.fillStyle = '#991b1b';
+    ctx.fillRect(fx, fy, fw, fh);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(fx + fw/2, fy + fh/2, fh*0.3, 0, Math.PI*2); ctx.fill();
+  }
+}
+
+function renderBattle() {
+  ctx.fillStyle = '#1f2d19';
   ctx.fillRect(0, 0, W, H);
 
-  ctx.save();
-  // Применяем трансформацию камеры (зум и смещение)
-  ctx.translate(W / 2, H / 2);
-  ctx.scale(cam.zoom, cam.zoom);
-  ctx.translate(-W / 2 + cam.x, -H / 2 + cam.y);
-
-  // Сетка
-  ctx.strokeStyle = 'rgba(255,255,255,0.04)';
-  ctx.lineWidth = 1 / cam.zoom;
-  for (let gx = 0; gx <= W; gx += 80) {
-    let p1 = projectRaw(gx, 0, 0), p2 = projectRaw(gx, H, 0);
-    ctx.beginPath(); ctx.moveTo(p1.sx, p1.sy); ctx.lineTo(p2.sx, p2.sy); ctx.stroke();
+  // Сетка поля боя
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+  ctx.lineWidth = 1;
+  for (let gx = 0; gx <= WORLD_W; gx += 120) {
+    const p1 = worldToScreen(gx, 0);
+    const p2 = worldToScreen(gx, WORLD_H);
+    ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
   }
-  for (let gy = 0; gy <= H; gy += 80) {
-    let p1 = projectRaw(0, gy, 0), p2 = projectRaw(W, gy, 0);
-    ctx.beginPath(); ctx.moveTo(p1.sx, p1.sy); ctx.lineTo(p2.sx, p2.sy); ctx.stroke();
+  for (let gy = 0; gy <= WORLD_H; gy += 120) {
+    const p1 = worldToScreen(0, gy);
+    const p2 = worldToScreen(WORLD_W, gy);
+    ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
   }
 
-  for (let t of trenches) t.draw();
+  // Окопы
+  for (let tr of trenches) {
+    const pTop = worldToScreen(tr.x, tr.y);
+    const pBot = worldToScreen(tr.x, tr.y + tr.h);
+    ctx.strokeStyle = '#3e2c1c';
+    ctx.lineWidth = 22 * pTop.scale;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(pTop.x, pTop.y); ctx.lineTo(pBot.x, pBot.y); ctx.stroke();
+    ctx.strokeStyle = '#140e09';
+    ctx.lineWidth = 14 * pTop.scale;
+    ctx.beginPath(); ctx.moveTo(pTop.x, pTop.y); ctx.lineTo(pBot.x, pBot.y); ctx.stroke();
+  }
 
+  // Кровь и воронки
   for (let d of decals) {
-    let p = projectRaw(d.x, d.y, 0);
-    ctx.fillStyle = d.color;
+    const p = worldToScreen(d.x, d.y);
+    ctx.fillStyle = d.isCrater ? `rgba(18, 18, 18, ${d.alpha})` : `rgba(136, 14, 14, ${d.alpha})`;
     ctx.beginPath();
-    ctx.ellipse(p.sx, p.sy, d.r * p.scale, d.r * (is3D ? 0.55 : 1) * p.scale, 0, 0, Math.PI * 2);
+    ctx.ellipse(p.x, p.y, d.r * p.scale, d.r * p.scale * (is3D ? 0.68 : 1), 0, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  for (let g of gibs) {
-    let p = projectRaw(g.x, g.y, g.z);
+  // Оторванные части тела / мозги
+  for (let sp of severedParts) {
+    const p = worldToScreen(sp.x, sp.y, sp.z);
     ctx.save();
-    ctx.translate(p.sx, p.sy);
-    ctx.rotate(g.rot);
-    ctx.fillStyle = g.color;
-    if (g.type === 'arm' || g.type === 'leg') {
-      ctx.fillRect(-4 * p.scale, -1.5 * p.scale, 8 * p.scale, 3 * p.scale);
-      ctx.fillStyle = '#991b1b';
-      ctx.fillRect(-4 * p.scale, -1.5 * p.scale, 2 * p.scale, 3 * p.scale);
-    } else if (g.type === 'head') {
-      ctx.beginPath(); ctx.arc(0, 0, 3 * p.scale, 0, Math.PI * 2); ctx.fill();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(sp.rot);
+    if (sp.partType === 'brain') {
+      ctx.fillStyle = sp.color;
+      ctx.beginPath(); ctx.arc(0, 0, 3.2 * p.scale, 0, Math.PI * 2); ctx.fill();
+    } else if (sp.partType === 'head') {
+      ctx.fillStyle = sp.color;
+      ctx.beginPath(); ctx.arc(0, 0, 4.5 * p.scale, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(-3*p.scale, 1*p.scale, 6*p.scale, 2*p.scale);
+    } else if (sp.partType === 'groin') {
+      ctx.fillStyle = sp.color;
+      ctx.fillRect(-3.5*p.scale, -1.5*p.scale, 7*p.scale, 3*p.scale);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(-3.5*p.scale, -1.5*p.scale, 2*p.scale, 3*p.scale);
     } else {
-      ctx.beginPath(); ctx.ellipse(0, 0, 3 * p.scale, 1.8 * p.scale, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = sp.color;
+      ctx.fillRect(-4.5*p.scale, -1.8*p.scale, 9*p.scale, 3.6*p.scale);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(-4.5*p.scale, -1.8*p.scale, 2.5*p.scale, 3.6*p.scale);
     }
     ctx.restore();
   }
 
-  let renderables = [];
-  for (let u of units) renderables.push({ y: u.y, obj: u });
-  for (let f of flags) renderables.push({ y: f.y + 0.1, obj: f });
-  renderables.sort((a, b) => a.y - b.y);
-  for (let item of renderables) item.obj.draw();
+  // Сортировка юнитов по Y для корректного перекрытия в 3D
+  const sortedUnits = [...units].sort((a, b) => a.y - b.y);
 
-  for (let s of shells) {
-    let pg = projectRaw(s.x, s.y, 0);
-    ctx.fillStyle = 'rgba(0,0,0,0.35)';
-    ctx.beginPath(); ctx.arc(pg.sx, pg.sy, 3 * pg.scale, 0, Math.PI * 2); ctx.fill();
-    let p = projectRaw(s.x, s.y, Math.max(0, s.z));
-    ctx.fillStyle = s.type === 'grenade' ? '#166534' : '#111827';
-    ctx.beginPath(); ctx.arc(p.sx, p.sy, (s.type === 'grenade' ? 2.8 : 4.2) * p.scale, 0, Math.PI * 2); ctx.fill();
-  }
+  for (let u of sortedUnits) {
+    const p = worldToScreen(u.x, u.y, 0);
+    const sc = p.scale;
 
-  for (let b of bullets) {
-    let p1 = projectRaw(b.x, b.y, b.z);
-    let p2 = projectRaw(b.x - b.vx * 1.4, b.y - b.vy * 1.4, b.z);
-    ctx.strokeStyle = b.era === '1812' ? '#d1d5db' : '#fde047';
-    ctx.lineWidth = (b.era === '1812' ? 2.2 : 1.6) * p1.scale;
-    ctx.beginPath(); ctx.moveTo(p1.sx, p1.sy); ctx.lineTo(p2.sx, p2.sy); ctx.stroke();
-  }
+    // Выделение выбранного юнита
+    if (selectedUnit && selectedUnit.id === u.id) {
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 2.5 * sc;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y, 16 * sc, 11 * sc, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
-  for (let pt of particles) {
-    let p = projectRaw(pt.x, pt.y, pt.z);
+    if (u.type === 'vehicle') {
+      ctx.fillStyle = u.alive ? u.faction.body : '#1e293b';
+      ctx.fillRect(p.x - 18*sc, p.y - 12*sc, 36*sc, 16*sc);
+      ctx.fillStyle = u.alive ? u.faction.helm : '#0f172a';
+      ctx.fillRect(p.x - 10*sc, p.y - 19*sc, 20*sc, 8*sc);
+      // Ствол
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 3 * sc;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y - 15*sc);
+      ctx.lineTo(p.x + Math.cos(u.angle)*24*sc, p.y - 15*sc + Math.sin(u.angle)*14*sc);
+      ctx.stroke();
+      if (u.alive) {
+        ctx.fillStyle = u.faction.stripe;
+        ctx.fillRect(p.x - 4*sc, p.y - 18*sc, 8*sc, 4*sc);
+      }
+      continue;
+    }
+
+    if (u.type === 'artillery') {
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 3 * sc;
+      ctx.beginPath(); ctx.arc(p.x, p.y - 4*sc, 6*sc, 0, Math.PI*2); ctx.stroke();
+      ctx.strokeStyle = u.alive ? '#334155' : '#111827';
+      ctx.lineWidth = 4 * sc;
+      ctx.beginPath();
+      ctx.moveTo(p.x - Math.cos(u.angle)*10*sc, p.y - 6*sc);
+      ctx.lineTo(p.x + Math.cos(u.angle)*18*sc, p.y - 8*sc);
+      ctx.stroke();
+      if (u.alive) {
+        ctx.fillStyle = u.faction.body;
+        ctx.fillRect(p.x + (u.side === 1 ? -12*sc : 7*sc), p.y - 14*sc, 5*sc, 12*sc);
+        ctx.fillStyle = '#fde68a';
+        ctx.beginPath(); ctx.arc(p.x + (u.side === 1 ? -9.5*sc : 9.5*sc), p.y - 17*sc, 3*sc, 0, Math.PI*2); ctx.fill();
+      }
+      continue;
+    }
+
+    // Пехотинец
     ctx.save();
-    ctx.globalAlpha = Math.max(0, pt.alpha);
-    ctx.fillStyle = pt.color;
-    ctx.beginPath(); ctx.arc(p.sx, p.sy, pt.size * p.scale, 0, Math.PI * 2); ctx.fill();
+    ctx.translate(p.x, p.y);
+    if (!u.alive) ctx.rotate(u.side === 1 ? -Math.PI / 2 : Math.PI / 2);
+    else if (u.downed) ctx.rotate(u.side === 1 ? -0.55 : 0.55);
+
+    // Ноги
+    ctx.fillStyle = u.faction.helm;
+    if (u.body.lLeg !== 'severed') ctx.fillRect(-4*sc, -6*sc, 3*sc, 6*sc);
+    if (u.body.rLeg !== 'severed') ctx.fillRect(1*sc, -6*sc, 3*sc, 6*sc);
+
+    // Торс
+    ctx.fillStyle = u.faction.body;
+    ctx.fillRect(-5*sc, -16*sc, 10*sc, 10*sc);
+
+    // Перевязь / крест санитара
+    if (u.isMedic) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-3.5*sc, -14.5*sc, 7*sc, 7*sc);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(-1*sc, -14*sc, 2*sc, 6*sc);
+      ctx.fillRect(-3*sc, -12*sc, 6*sc, 2*sc);
+    } else {
+      ctx.strokeStyle = u.faction.stripe;
+      ctx.lineWidth = 1.6 * sc;
+      ctx.beginPath(); ctx.moveTo(-4*sc, -15*sc); ctx.lineTo(4*sc, -7*sc); ctx.stroke();
+    }
+
+    // Голова (если не разнесена)
+    if (u.body.head !== 'severed') {
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath(); ctx.arc(0, -19*sc, 3.8*sc, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = u.faction.helm;
+      ctx.beginPath(); ctx.arc(0, -20*sc, 4*sc, Math.PI, 0); ctx.fill();
+    } else {
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath(); ctx.arc(0, -17*sc, 3*sc, 0, Math.PI*2); ctx.fill();
+    }
+
+    // Оружие
+    if (u.alive && !u.isMedic) {
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.2 * sc;
+      ctx.beginPath();
+      ctx.moveTo(0, -12*sc);
+      ctx.lineTo(Math.cos(u.angle)*12*sc, -12*sc + Math.sin(u.angle)*6*sc);
+      ctx.stroke();
+    }
+
     ctx.restore();
+
+    if (u.isFlag && u.alive) drawFlag(p.x, p.y - 10*sc, sc, u.faction.flag);
   }
 
-  ctx.restore();
+  // Снаряды и трассеры
+  for (let pr of projectiles) {
+    const p = worldToScreen(pr.x, pr.y, pr.z);
+    if (pr.kind === 'bullet' || pr.kind === 'cannon') {
+      ctx.strokeStyle = pr.kind === 'cannon' ? '#fb923c' : '#fde047';
+      ctx.lineWidth = (pr.kind === 'cannon' ? 2.6 : 1.6) * p.scale;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x - pr.vx * 1.4 * p.scale, p.y - pr.vy * 1.4 * p.scale);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = pr.kind === 'shell' ? '#0f172a' : '#365314';
+      ctx.beginPath(); ctx.arc(p.x, p.y, (pr.kind === 'shell' ? 4 : 2.8) * p.scale, 0, Math.PI*2); ctx.fill();
+    }
+  }
+
+  // Взрывы и дым
+  for (let pt of particles) {
+    const p = worldToScreen(pt.x, pt.y, pt.z);
+    ctx.fillStyle = pt.color;
+    ctx.globalAlpha = Math.max(0, pt.life / 40);
+    ctx.beginPath(); ctx.arc(p.x, p.y, pt.r * p.scale, 0, Math.PI*2); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  updateInspector();
 }
 
+// --- АНАТОМИЧЕСКАЯ ИЛЛЮСТРАЦИЯ В ИНСПЕКТОРЕ ---
+const diagCanvas = document.getElementById('body-diagram');
+const dCtx = diagCanvas.getContext('2d');
+
+function drawBodyDiagram(u) {
+  dCtx.clearRect(0, 0, 110, 175);
+  if (!u || u.type !== 'infantry') {
+    dCtx.fillStyle = '#334155';
+    dCtx.fillRect(25, 55, 60, 45);
+    dCtx.fillStyle = '#94a3b8';
+    dCtx.font = '11px sans-serif';
+    dCtx.fillText(u ? 'Техника / Орудие' : '', 14, 120);
+    return;
+  }
+
+  const getColor = (state) => {
+    if (state === 'ok') return '#22c55e';
+    if (state === 'damaged') return '#f59e0b';
+    return '#ef4444';
+  };
+
+  const b = u.body;
+
+  // Голова и мозг
+  if (b.head === 'severed') {
+    dCtx.strokeStyle = '#ef4444';
+    dCtx.lineWidth = 2;
+    dCtx.beginPath(); dCtx.moveTo(45, 14); dCtx.lineTo(65, 34); dCtx.moveTo(65, 14); dCtx.lineTo(45, 34); dCtx.stroke();
+  } else {
+    dCtx.fillStyle = getColor(b.head);
+    dCtx.beginPath(); dCtx.arc(55, 24, 13, 0, Math.PI * 2); dCtx.fill();
+    // Контур мозга внутри головы
+    dCtx.fillStyle = b.brain === 'ok' ? '#15803d' : '#ef4444';
+    dCtx.beginPath(); dCtx.arc(55, 21, 7, Math.PI, 0); dCtx.fill();
+  }
+
+  // Торс
+  dCtx.fillStyle = getColor(b.torso);
+  dCtx.beginPath();
+  dCtx.roundRect(39, 41, 32, 46, 5);
+  dCtx.fill();
+
+  // Пах
+  if (b.groin === 'severed') {
+    dCtx.strokeStyle = '#ef4444';
+    dCtx.lineWidth = 2;
+    dCtx.beginPath(); dCtx.moveTo(49, 89); dCtx.lineTo(61, 98); dCtx.moveTo(61, 89); dCtx.lineTo(49, 98); dCtx.stroke();
+  } else {
+    dCtx.fillStyle = getColor(b.groin);
+    dCtx.beginPath();
+    dCtx.moveTo(43, 88); dCtx.lineTo(67, 88); dCtx.lineTo(55, 101); dCtx.closePath();
+    dCtx.fill();
+  }
+
+  // Левая рука (на схеме справа)
+  if (b.lArm === 'severed') {
+    dCtx.strokeStyle = '#ef4444'; dCtx.setLineDash([3, 3]);
+    dCtx.strokeRect(74, 43, 11, 42); dCtx.setLineDash([]);
+  } else {
+    dCtx.fillStyle = getColor(b.lArm);
+    dCtx.beginPath(); dCtx.roundRect(74, 43, 11, 42, 4); dCtx.fill();
+  }
+
+  // Правая рука (на схеме слева)
+  if (b.rArm === 'severed') {
+    dCtx.strokeStyle = '#ef4444'; dCtx.setLineDash([3, 3]);
+    dCtx.strokeRect(25, 43, 11, 42); dCtx.setLineDash([]);
+  } else {
+    dCtx.fillStyle = getColor(b.rArm);
+    dCtx.beginPath(); dCtx.roundRect(25, 43, 11, 42, 4); dCtx.fill();
+  }
+
+  // Левая нога
+  if (b.lLeg === 'severed') {
+    dCtx.strokeStyle = '#ef4444'; dCtx.setLineDash([3, 3]);
+    dCtx.strokeRect(58, 102, 12, 54); dCtx.setLineDash([]);
+  } else {
+    dCtx.fillStyle = getColor(b.lLeg);
+    dCtx.beginPath(); dCtx.roundRect(58, 102, 12, 54, 4); dCtx.fill();
+  }
+
+  // Правая нога
+  if (b.rLeg === 'severed') {
+    dCtx.strokeStyle = '#ef4444'; dCtx.setLineDash([3, 3]);
+    dCtx.strokeRect(40, 102, 12, 54); dCtx.setLineDash([]);
+  } else {
+    dCtx.fillStyle = getColor(b.rLeg);
+    dCtx.beginPath(); dCtx.roundRect(40, 102, 12, 54, 4); dCtx.fill();
+  }
+}
+
+function updateInspector() {
+  const box = document.getElementById('inspector');
+  if (!selectedUnit) { box.style.display = 'none'; return; }
+  box.style.display = 'block';
+  const u = selectedUnit;
+  const roleName = u.isFlag ? 'Знаменосец' : (u.isMedic ? 'Санитар' : (u.type === 'vehicle' ? 'Бронетехника' : (u.type === 'artillery' ? 'Гаубица' : 'Пехотинец')));
+  document.getElementById('inspector-title').textContent = `${roleName} #${u.id}`;
+
+  let statusText = !u.alive ? '<span style="color:#ef4444">Погиб</span>' :
+    (u.retreating ? '<span style="color:#f59e0b">Отступает</span>' :
+    (u.downed ? '<span style="color:#f59e0b">Ранен / ведёт огонь лёжа</span>' : '<span style="color:#22c55e">В строю</span>'));
+
+  let woundsHtml = u.wounds.length === 0 ? '<div style="color:#9ca3af;margin-top:4px;">Повреждений нет</div>' :
+    '<div style="margin-top:4px;">' + u.wounds.slice(-6).map(w =>
+      `<span class="${w.includes('санитар') ? 'heal-tag' : 'wound-tag'}">${w}</span>`
+    ).join('') + '</div>';
+
+  document.getElementById('inspector-info').innerHTML = `
+    <div>Фракция: <strong>${u.faction.name}</strong></div>
+    <div>Статус: ${statusText}</div>
+    <div>Здоровье: <strong>${Math.ceil(u.hp)} / ${u.maxHp}</strong></div>
+    <div>Кровоток: <strong>${u.bleeding > 0 && !u.bandaged ? 'Активен!' : 'Нет'}</strong></div>
+    ${woundsHtml}
+  `;
+
+  drawBodyDiagram(u);
+}
+
+// --- УПРАВЛЕНИЕ КАМЕРОЙ И КЛИКАМИ ---
+let dragging = false;
+let lastMouse = { x: 0, y: 0 };
+let downPos = { x: 0, y: 0 };
+
+canvas.addEventListener('mousedown', e => {
+  dragging = true;
+  lastMouse = { x: e.clientX, y: e.clientY };
+  downPos = { x: e.clientX, y: e.clientY };
+});
+window.addEventListener('mousemove', e => {
+  if (!dragging) return;
+  cam.x -= (e.clientX - lastMouse.x) / cam.zoom;
+  cam.y -= (e.clientY - lastMouse.y) / (cam.zoom * (is3D ? 0.68 : 1));
+  lastMouse = { x: e.clientX, y: e.clientY };
+});
+window.addEventListener('mouseup', e => {
+  dragging = false;
+  if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) < 5) {
+    const rect = canvas.getBoundingClientRect();
+    const wp = screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
+    let closest = null;
+    let bestD = 32 / cam.zoom;
+    for (let u of units) {
+      const d = Math.hypot(u.x - wp.x, u.y - wp.y);
+      if (d < bestD) { bestD = d; closest = u; }
+    }
+    selectedUnit = closest;
+    updateInspector();
+  }
+});
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const factor = e.deltaY < 0 ? 1.12 : 0.89;
+  cam.zoom = Math.max(0.32, Math.min(3.5, cam.zoom * factor));
+}, { passive: false });
+
+document.getElementById('inspector-close').onclick = () => { selectedUnit = null; updateInspector(); };
+document.getElementById('btn-start').onclick = () => spawnWave(true);
+document.getElementById('btn-reinforce').onclick = () => spawnWave(false);
+document.getElementById('btn-pause').onclick = (e) => {
+  paused = !paused;
+  e.target.textContent = paused ? 'Продолжить' : 'Пауза';
+};
+document.getElementById('btn-view').onclick = (e) => {
+  is3D = !is3D;
+  e.target.textContent = is3D ? 'Вид: 3D' : 'Вид: 2D';
+};
+document.getElementById('btn-sound').onclick = (e) => {
+  soundEnabled = !soundEnabled;
+  e.target.textContent = soundEnabled ? 'Звук: ВКЛ' : 'Звук: ВЫКЛ';
+};
+document.getElementById('btn-reset-cam').onclick = () => {
+  cam = { x: WORLD_W / 2, y: WORLD_H / 2, zoom: 0.68 };
+};
+
 function loop() {
-  update();
-  draw();
+  updateSimulation();
+  renderBattle();
   requestAnimationFrame(loop);
 }
 
-document.getElementById('startBtn').addEventListener('click', () => {
-  initAudio();
-  paused = false;
-  document.getElementById('pauseBtn').textContent = 'Пауза';
-  initBattle();
-});
-document.getElementById('pauseBtn').addEventListener('click', (e) => {
-  paused = !paused;
-  e.target.textContent = paused ? 'Продолжить' : 'Пауза';
-});
-document.getElementById('toggleMode').addEventListener('click', (e) => {
-  is3D = !is3D;
-  e.target.textContent = is3D ? 'Вид: 3D' : 'Вид: 2D';
-});
-document.getElementById('soundBtn').addEventListener('click', (e) => {
-  initAudio();
-  soundEnabled = !soundEnabled;
-  e.target.textContent = soundEnabled ? 'Звук: ВКЛ' : 'Звук: ВЫКЛ';
-});
-
-initBattle();
+spawnWave(true);
 loop();
 </script>
 </body>
