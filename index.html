@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<title>Тактический Симулятор Сражений v9.0 — Ultimate Edition</title>
+<title>Тактический Симулятор Сражений v9.5 — Сбитие дронов и уклонение</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
   body {
@@ -112,10 +112,10 @@
     gap: 4px;
     pointer-events: none;
     z-index: 12;
-    max-width: 310px;
+    max-width: 320px;
   }
   .kf-item {
-    background: rgba(15, 20, 28, 0.78);
+    background: rgba(15, 20, 28, 0.8);
     border-left: 3px solid #ef4444;
     padding: 4px 8px;
     border-radius: 4px;
@@ -376,36 +376,42 @@ const FACTIONS = {
 const SHOUTS = {
   ru: {
     attack: ["Вперёд!", "Огонь на подавление!", "Работаем, братья!", "Держать строй!", "Дави их!", "Гранату кидаю!"],
+    droneAlert: ["ДРОН!! Разбегаемся!!", "Воздух! FPV летит!!", "Сбивай его!!", "Уходи, дрон пикирует!!"],
     wounded: ["Санитара!!", "Меня зацепило!", "Ааа, нога!!", "Перевяжите меня!", "Кровью истекаю!"],
     medic: ["Сейчас перевяжу!", "Терпи, сейчас жгут наложу!"],
     retreat: ["Отходим!", "Нас обошли!", "Назад к позициям!"]
   },
   ru_ww2: {
     attack: ["Урааа!!", "За Родину!", "Огонь по фашистам!", "Ни шагу назад!", "Бей гадов!"],
+    droneAlert: ["Воздух!! Вражеский аппарат!!", "Разбегайсь!!", "Огонь в небо!!"],
     wounded: ["Санитара!", "Ранен я!", "Братцы, помогите!"],
     medic: ["Держись, родной!", "Сейчас перевяжу!"],
     retreat: ["Отходим на рубеж!", "Перегруппировка!"]
   },
   ru_1812: {
     attack: ["В штыки! Ура!", "За Веру и Царя!", "Пли!", "Сомкнуть ряды!"],
+    droneAlert: ["Спасайся, огненный змей!!", "Врассыпную!!"],
     wounded: ["Братцы, ранен!", "Лекаря!"],
     medic: ["Терпи, служивый!"],
     retreat: ["Отступаем!"]
   },
   en: {
     attack: ["Suppressing fire!", "Move up!", "Frag out!", "Cover me!", "Engaging target!"],
+    droneAlert: ["DRONE!! Scatter!!", "FPV inbound! Shoot it down!!", "Take cover, drone!!"],
     wounded: ["Medic!!", "I'm hit!", "Man down!", "Aaagh, my leg!"],
     medic: ["I got you!", "Hold still!", "Applying bandage!"],
     retreat: ["Fall back!", "We're overrun!", "Retreat!"]
   },
   de: {
     attack: ["Feuer frei!", "Vorwärts!", "Handgranate!", "Deckung geben!"],
+    droneAlert: ["Drohne!! Deckung!!", "Abschießen!!"],
     wounded: ["Sanitäter!!", "Ich bin verwundet!", "Hilfe!"],
     medic: ["Ich helfe dir!", "Durchhalten!"],
     retreat: ["Rückzug!"]
   },
   fr: {
     attack: ["En avant!", "Feu!", "Pour l'Empereur!", "Chargez!"],
+    droneAlert: ["Drone!! Dispersez-vous!!"],
     wounded: ["Médecin!", "Je suis touché!"],
     medic: ["Courage, soldat!"],
     retreat: ["Retraite!"]
@@ -570,7 +576,6 @@ let frameCounter = 0;
 let worldHistory = [];
 const MAX_HISTORY = 115;
 
-// Клавиатура и мышь для ручного управления бойцом от 1-го лица
 let manualControl = false;
 const keysPressed = {};
 window.addEventListener('keydown', e => {
@@ -644,7 +649,7 @@ function triggerShout(u, category) {
   const list = dict[category] || dict.attack;
   u.shoutText = list[Math.floor(Math.random() * list.length)];
   u.shoutTimer = 125;
-  u.shoutIsPain = (category === 'wounded');
+  u.shoutIsPain = (category === 'wounded' || category === 'droneAlert');
   if (Math.random() < 0.45) playVoiceBlip(u.shoutIsPain, u.gender === 'f');
 }
 
@@ -683,7 +688,6 @@ function buildEnvironment() {
         const slots = [];
         for (let i = 0; i < 16; i++) slots.push({ x: tx, y: ty + i * 22, occupant: null });
         trenches.push({ x: tx, y: ty, h: 350, side, slots });
-        // Разрушаемые мешки с песком вдоль бруствера
         for (let sy = ty + 14; sy < ty + 340; sy += 28) {
           sandbags.push({ x: tx + (side === 1 ? 12 : -12), y: sy, hp: 90 });
         }
@@ -759,6 +763,7 @@ function spawnWave(clearAll = true) {
         angle: dir === 1 ? 0 : Math.PI,
         trenchSlot: null,
         retreating: false,
+        evadeDir: (i % 2 === 0 ? 1 : -1),
         body: createBodyState(),
         wounds: [],
         shoutText: "",
@@ -978,9 +983,11 @@ function launchDroneSwarm(attackerSide) {
       x: startX,
       y: 120 + i * 140,
       z: 36,
+      hp: 35,
+      maxHp: 35,
       side: attackerSide,
       angle: attackerSide === 1 ? 0 : Math.PI,
-      speed: 5.4 + Math.random() * 1.2
+      speed: 4.9 + Math.random() * 1.1
     });
   }
 }
@@ -1063,20 +1070,13 @@ function updateSimulation() {
     2: s2Alive.find(u => u.isFlag)
   };
 
-  // Дым от подбитой бронетехники
   if (frameCounter % 12 === 0) {
     for (let u of units) {
       if (!u.alive && u.type === 'vehicle' && Math.random() < 0.6) {
         particles.push({
-          x: u.x + (Math.random() - 0.5) * 14,
-          y: u.y + (Math.random() - 0.5) * 14,
-          z: 14,
-          vx: (Math.random() - 0.5) * 0.4,
-          vy: -0.3,
-          vz: 0.9 + Math.random() * 0.7,
-          r: 10 + Math.random() * 8,
-          color: '#1e293b',
-          life: 45
+          x: u.x + (Math.random() - 0.5) * 14, y: u.y + (Math.random() - 0.5) * 14, z: 14,
+          vx: (Math.random() - 0.5) * 0.4, vy: -0.3, vz: 0.9 + Math.random() * 0.7,
+          r: 10 + Math.random() * 8, color: '#1e293b', life: 45
         });
       }
     }
@@ -1090,7 +1090,7 @@ function updateSimulation() {
 
     if (u.invulnerable) { u.hp = u.maxHp; u.bleeding = 0; }
 
-    // Если этим бойцом управляет игрок в 3D-режиме
+    // Ручное управление игроком
     if (manualControl && bodycamActive && bodycamUnit && bodycamUnit.id === u.id) {
       if (u.cooldown > 0) u.cooldown--;
       if (u.grenadeCd > 0) u.grenadeCd--;
@@ -1127,6 +1127,58 @@ function updateSimulation() {
     const enemies = u.side === 1 ? s2Alive : s1Alive;
     const allies = u.side === 1 ? s1Alive : s2Alive;
 
+    // --- 1. ПРОВЕРКА УГРОЗЫ ОТ ВРАЖЕСКИХ FPV-ДРОНОВ (УКЛОНЕНИЕ И ОГОНЬ В НЕБО) ---
+    let nearestThreatDrone = null;
+    let minDroneDist = 250;
+    for (let dr of drones) {
+      if (dr.side !== u.side) {
+        const d = Math.hypot(dr.x - u.x, dr.y - u.y);
+        if (d < minDroneDist) {
+          minDroneDist = d;
+          nearestThreatDrone = dr;
+        }
+      }
+    }
+
+    // Если дрон очень близко (< 195 пикс.) — пехотинец бросается врассыпную и кричит предупреждение!
+    if (nearestThreatDrone && u.type === 'infantry' && minDroneDist < 195) {
+      if (u.trenchSlot) { u.trenchSlot.occupant = null; u.trenchSlot = null; }
+      if (u.shoutTimer <= 0 && Math.random() < 0.25) triggerShout(u, 'droneAlert');
+
+      // Бегство вбок от траектории дрона + отход назад
+      const droneAng = Math.atan2(u.y - nearestThreatDrone.y, u.x - nearestThreatDrone.x);
+      const evadeAng = droneAng + (u.evadeDir || 1) * (Math.PI * 0.42);
+      const fleeSpd = u.downed ? 0.55 : 1.95;
+      u.x = Math.max(40, Math.min(WORLD_W - 40, u.x + Math.cos(evadeAng) * fleeSpd));
+      u.y = Math.max(40, Math.min(WORLD_H - 40, u.y + Math.sin(evadeAng) * fleeSpd));
+      u.moving = true;
+
+      // При этом на бегу отстреливается в сторону дрона!
+      const aimDroneAng = Math.atan2(nearestThreatDrone.y - u.y, nearestThreatDrone.x - u.x);
+      u.angle = aimDroneAng;
+      u.cooldown--;
+      if (u.cooldown <= 0 && !u.isMedic) {
+        u.cooldown = Math.max(10, u.faction.rate * 0.85);
+        u.shootFlash = 4;
+        playShot('rifle');
+        const shotAng = aimDroneAng + (Math.random() - 0.5) * 0.22;
+        projectiles.push({
+          x: u.x + Math.cos(aimDroneAng) * 10,
+          y: u.y + Math.sin(aimDroneAng) * 10,
+          z: 14,
+          vz: (nearestThreatDrone.z - 14) / Math.max(4, minDroneDist / 13),
+          vx: Math.cos(shotAng) * 13,
+          vy: Math.sin(shotAng) * 13,
+          side: u.side,
+          kind: 'bullet',
+          antiAir: true,
+          dmg: 22,
+          life: 32
+        });
+      }
+      continue;
+    }
+
     if (u.retreating && u.type === 'infantry') {
       if (u.trenchSlot) { u.trenchSlot.occupant = null; u.trenchSlot = null; }
       const retreatX = u.side === 1 ? 30 : WORLD_W - 30;
@@ -1161,6 +1213,34 @@ function updateSimulation() {
         }
         continue;
       }
+    }
+
+    // Если в радиусе 250 пикс. есть вражеский дрон (для БМП или пехоты в окопе) — приоритетный огонь по дрону!
+    if (nearestThreatDrone && (u.type === 'vehicle' || (u.type === 'infantry' && !u.isMedic))) {
+      const aimAng = Math.atan2(nearestThreatDrone.y - u.y, nearestThreatDrone.x - u.x);
+      u.angle = aimAng;
+      u.cooldown--;
+      if (u.cooldown <= 0) {
+        u.cooldown = u.type === 'vehicle' ? 10 : u.faction.rate;
+        u.shootFlash = 4;
+        const shotAng = aimAng + (Math.random() - 0.5) * 0.18;
+        const spd = u.type === 'vehicle' ? 15 : 13;
+        playShot(u.type === 'vehicle' ? 'autocannon' : 'rifle');
+        projectiles.push({
+          x: u.x + Math.cos(aimAng) * 14,
+          y: u.y + Math.sin(aimAng) * 14,
+          z: 14,
+          vz: (nearestThreatDrone.z - 14) / Math.max(4, minDroneDist / spd),
+          vx: Math.cos(shotAng) * spd,
+          vy: Math.sin(shotAng) * spd,
+          side: u.side,
+          kind: u.type === 'vehicle' ? 'cannon' : 'bullet',
+          antiAir: true,
+          dmg: u.type === 'vehicle' ? 40 : 22,
+          life: 35
+        });
+      }
+      continue;
     }
 
     if (enemies.length === 0) continue;
@@ -1260,26 +1340,32 @@ function updateSimulation() {
     const dr = drones[i];
     const enemies = dr.side === 1 ? s2Alive : s1Alive;
     if (enemies.length === 0) { drones.splice(i, 1); continue; }
-    // Приоритет: бронетехника и артиллерия
     let target = enemies.find(e => e.type === 'vehicle' || e.type === 'artillery') || enemies[0];
+    // Ищем ближайшую цель к дрону среди приоритетных или пехоты
+    let bestD = Infinity;
+    for (let e of enemies) {
+      const weight = (e.type === 'vehicle' || e.type === 'artillery') ? 0.55 : 1.0;
+      const d = Math.hypot(e.x - dr.x, e.y - dr.y) * weight;
+      if (d < bestD) { bestD = d; target = e; }
+    }
     const ang = Math.atan2(target.y - dr.y, target.x - dr.x);
     dr.angle = ang;
     dr.x += Math.cos(ang) * dr.speed;
     dr.y += Math.sin(ang) * dr.speed;
-    const d = Math.hypot(target.x - dr.x, target.y - dr.y);
-    if (d < 180) dr.z = Math.max(4, dr.z - 0.9);
-    if (d < 16) {
+    const realDist = Math.hypot(target.x - dr.x, target.y - dr.y);
+    if (realDist < 180) dr.z = Math.max(4, dr.z - 0.85);
+    if (realDist < 16) {
       explodeAt(dr.x, dr.y, 58, 220, false);
       drones.splice(i, 1);
     }
   }
 
-  // Дымовые облака
   for (let i = smokeClouds.length - 1; i >= 0; i--) {
     smokeClouds[i].life--;
     if (smokeClouds[i].life <= 0) smokeClouds.splice(i, 1);
   }
 
+  // Пули и снаряды (включая попадания по FPV-дронам в воздухе!)
   for (let i = projectiles.length - 1; i >= 0; i--) {
     const p = projectiles[i];
     if (p.kind === 'shell' || p.kind === 'grenade') {
@@ -1292,18 +1378,52 @@ function updateSimulation() {
         projectiles.splice(i, 1);
       }
     } else {
-      p.x += p.vx; p.y += p.vy; p.life--;
+      p.x += p.vx;
+      p.y += p.vy;
+      if (p.vz) p.z += p.vz;
+      p.life--;
       let hit = false;
-      // Проверка попадания в мешки с песком
-      for (let sb of sandbags) {
-        if (sb.hp > 0 && Math.hypot(sb.x - p.x, sb.y - p.y) < 9) {
-          sb.hp -= p.dmg;
-          particles.push({ x: p.x, y: p.y, z: 8, vx: 0, vy: 0, vz: 0.8, r: 4, color: '#d6d3d1', life: 12 });
+
+      // 1. Проверка сбития вражеского FPV-дрона в воздухе!
+      for (let di = drones.length - 1; di >= 0; di--) {
+        const dr = drones[di];
+        if (dr.side === p.side) continue;
+        const hitRadius = p.antiAir ? 18 : 13;
+        if (Math.hypot(dr.x - p.x, dr.y - p.y) <= hitRadius) {
+          dr.hp -= p.dmg;
+          particles.push({ x: dr.x, y: dr.y, z: dr.z, vx: (Math.random()-0.5)*2, vy: (Math.random()-0.5)*2, vz: 1, r: 5, color: '#facc15', life: 12 });
+          if (dr.hp <= 0) {
+            // Дрон сбит в воздухе! Взрыв на высоте без урона пехоте на земле
+            playExplosion(false);
+            for (let k = 0; k < 12; k++) {
+              particles.push({
+                x: dr.x, y: dr.y, z: dr.z,
+                vx: (Math.random() - 0.5) * 3.5, vy: (Math.random() - 0.5) * 3.5, vz: (Math.random() - 0.3) * 3,
+                r: 6 + Math.random() * 8, color: k % 2 ? '#f97316' : '#334155', life: 26
+              });
+            }
+            pushKillfeed(`💥 Сбит вражеский FPV-дрон (С${dr.side})!`, p.side === 1 ? '#38bdf8' : '#f87171');
+            drones.splice(di, 1);
+          }
           hit = true;
           break;
         }
       }
-      if (!hit) {
+
+      // 2. Проверка попадания в мешки с песком (только для наземных выстрелов)
+      if (!hit && !p.antiAir) {
+        for (let sb of sandbags) {
+          if (sb.hp > 0 && Math.hypot(sb.x - p.x, sb.y - p.y) < 9) {
+            sb.hp -= p.dmg;
+            particles.push({ x: p.x, y: p.y, z: 8, vx: 0, vy: 0, vz: 0.8, r: 4, color: '#d6d3d1', life: 12 });
+            hit = true;
+            break;
+          }
+        }
+      }
+
+      // 3. Проверка попадания по наземным юнитам (если пуля не ушла вверх по зенитной траектории)
+      if (!hit && !p.antiAir) {
         for (let u of units) {
           if (!u.alive || u.side === p.side) continue;
           const hitR = u.type === 'vehicle' ? 20 : 10;
@@ -1377,7 +1497,10 @@ function renderMinimap() {
     const r = u.type === 'vehicle' ? 3 : 1.7;
     mCtx.fillRect(u.x * sx - r / 2, u.y * sy - r / 2, r, r);
   }
-  // Рамка текущей камеры
+  for (let dr of drones) {
+    mCtx.fillStyle = '#facc15';
+    mCtx.fillRect(dr.x * sx - 1.5, dr.y * sy - 1.5, 3, 3);
+  }
   mCtx.strokeStyle = 'rgba(255,255,255,0.45)';
   mCtx.lineWidth = 1;
   const vw = (W / cam.zoom) * sx;
@@ -1541,17 +1664,24 @@ function renderBattle() {
     }
   }
 
-  // FPV-дроны
+  // FPV-дроны + тень на земле + полоска HP дрона
   for (let dr of drones) {
-    const p = worldToScreen(dr.x, dr.y, dr.z);
+    const pGround = worldToScreen(dr.x, dr.y, 0);
+    const pAir = worldToScreen(dr.x, dr.y, dr.z);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath(); ctx.ellipse(pGround.x, pGround.y, 4 * pGround.scale, 2.5 * pGround.scale, 0, 0, Math.PI * 2); ctx.fill();
+
     ctx.fillStyle = '#facc15';
-    ctx.beginPath(); ctx.arc(p.x, p.y, 4 * p.scale, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(pAir.x, pAir.y, 4.2 * pAir.scale, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 1.4 * pAir.scale;
+    ctx.beginPath(); ctx.arc(pAir.x, pAir.y, 6.5 * pAir.scale, 0, Math.PI * 2); ctx.stroke();
   }
 
   for (let pr of projectiles) {
     const p = worldToScreen(pr.x, pr.y, pr.z);
     if (pr.kind === 'bullet' || pr.kind === 'cannon') {
-      ctx.strokeStyle = pr.kind === 'cannon' ? '#fb923c' : '#fde047';
+      ctx.strokeStyle = pr.antiAir ? '#38bdf8' : (pr.kind === 'cannon' ? '#fb923c' : '#fde047');
       ctx.lineWidth = (pr.kind === 'cannon' ? 2.6 : 1.6) * p.scale;
       ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - pr.vx * 1.4 * p.scale, p.y - pr.vy * 1.4 * p.scale); ctx.stroke();
     } else {
@@ -1567,7 +1697,6 @@ function renderBattle() {
     ctx.globalAlpha = 1;
   }
 
-  // Дымовая завеса
   for (let sc of smokeClouds) {
     const p = worldToScreen(sc.x, sc.y, 18);
     ctx.fillStyle = 'rgba(203, 213, 225, 0.34)';
@@ -1708,9 +1837,11 @@ function openBodycamView(unit, liveMode = false) {
     if (signalLost) {
       kCtx.fillStyle = '#07090c'; kCtx.fillRect(0, 0, KW, KH);
       for (let i = 0; i < 520; i++) {
+        const rx = Math.random() * KW, ry = Math.random() * KH;
+        const rw = 2 + Math.random() * 55, rh = 1 + Math.random() * 3;
         const v = Math.floor(Math.random() * 95);
         kCtx.fillStyle = `rgb(${v},${v},${v})`;
-        kCtx.fillRect(Math.random() * KW, Math.random() * KH, 2 + Math.random() * 55, 2);
+        kCtx.fillRect(rx, ry, rw, rh);
       }
       kCtx.fillStyle = 'rgba(220, 38, 38, 0.9)'; kCtx.font = 'bold 26px Consolas, monospace'; kCtx.textAlign = 'center';
       kCtx.fillText('NO SIGNAL // СВЯЗЬ С КАМЕРОЙ ПОТЕРЯНА', KW / 2, KH / 2 - 12);
@@ -1983,7 +2114,6 @@ function openBodycamView(unit, liveMode = false) {
       kCtx.fillText(sh.text, sh.x - tw / 2, sh.y);
     }
 
-    // 3D-оружие в руках от 1-го лица
     if (framesSinceDeath < 5 && !me.isMedic) {
       const recoil = me.shootFlash > 0 ? 14 : 0;
       const gunDrop = framesSinceDeath * 36;
