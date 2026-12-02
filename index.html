@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<title>Тактический Симулятор Сражений v10.6 — Свои! Свои! Фиди-миди!</title>
+<title>Тактический Симулятор Сражений v11.0 — Баланс медиков, Огнемётчики и Ночной бой</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
   body {
@@ -391,6 +391,7 @@
   </label>
 
   <button id="btn-view" class="btn-amber">Вид: 3D</button>
+  <button id="btn-weather" class="btn-dark">☀️ День</button>
   <button id="btn-slowmo" class="btn-cyan">⏱ Slow-Mo: ВЫКЛ</button>
   <button id="btn-sound" class="btn-purple">Звук: ВКЛ</button>
   <button id="btn-shouts" class="btn-purple">Крики: ВКЛ</button>
@@ -411,7 +412,9 @@
   <button id="btn-airstrike-2" class="btn-red">✈️ Авиаудар по С1</button>
   <button id="btn-drones-1" class="btn-amber">🛸 Рой FPV-дронов С1</button>
   <button id="btn-drones-2" class="btn-amber">🛸 Рой FPV-дронов С2</button>
+  <button id="btn-supply" class="btn-green">📦 Сброс аптечек и БК</button>
   <button id="btn-smoke" class="btn-cyan">💨 Дымовая завеса</button>
+  <button id="btn-fury" class="btn-red">🔥 Ярость (огонь x2)</button>
   <button id="btn-nuke" class="btn-purple" style="margin-left:auto;">☢️ Тактический заряд</button>
 </div>
 
@@ -434,7 +437,6 @@
     <button id="btn-killcam" class="btn-red">📼 Запись момента гибели (3D Bodycam)</button>
   </div>
 
-  <!-- ОКНО ПРОСМОТРА ПРЕДСМЕРТНЫХ МЕМОВ -->
   <div id="meme-modal">
     <div class="meme-window">
       <div class="meme-win-header">
@@ -477,59 +479,70 @@ const SHOUTS = {
     attack: ["Вперёд!", "Огонь на подавление!", "Работаем, братья!", "Держать строй!", "Дави их!", "Гранату кидаю!"],
     flank: ["Обходим с фланга!", "Заходим в борт!", "Прикрой, делаю рывок!"],
     rpg: ["Вижу броню, выстрел!", "Бью по технике!"],
+    flame: ["Выжигаем окоп!!", "Огнём по ним!!"],
     droneAlert: ["Фиди-миди, дрон!!", "Не над, не надо, FPV!!", "Свои, свои, воздух!!", "Больна-больна, бежим!!"],
     wounded: ["Больна-больна!!", "Свои! Свои!!", "Не над, не надо!!", "Фиди-миди!!", "Ай, больна-больна!!"],
-    medic: ["Сейчас перевяжу!", "Терпи, сейчас жгут наложу!"],
+    medic: ["Терпи, накладываю жгут!", "Перевязываю, не дёргайся!"],
+    medicEmpty: ["Бинты кончились! В бой!!", "Аптечки пустые, прикрываю!"],
     retreat: ["Свои! Свои! Отходим!!", "Не над, не надо, назад!!"]
   },
   ru_ww2: {
     attack: ["Урааа!!", "За Родину!", "Огонь по фашистам!", "Ни шагу назад!", "Бей гадов!"],
     flank: ["Берём во фланг!", "В обход, братцы!"],
     rpg: ["Граната по танку!", "Бей броню!"],
+    flame: ["Огнемёт пошёл!!"],
     droneAlert: ["Фиди-миди, воздух!!", "Разбегайсь, не надо!!"],
     wounded: ["Больна-больна!!", "Свои! Свои!!", "Не над, не надо!!"],
-    medic: ["Держись, родной!", "Сейчас перевяжу!"],
+    medic: ["Держись, перевязываю!"],
+    medicEmpty: ["Бинты кончились, беру винтовку!"],
     retreat: ["Отходим на рубеж!", "Свои, отходим!"]
   },
   ru_1812: {
     attack: ["В штыки! Ура!", "За Веру и Царя!", "Пли!", "Сомкнуть ряды!"],
     flank: ["Заходи с фланга!", "Охватить неприятеля!"],
     rpg: ["Бей по батарее!"],
+    flame: ["Огнём!!"],
     droneAlert: ["Фиди-миди, огненный змей!!", "Не над, не надо!!"],
     wounded: ["Больна-больна!!", "Свои! Свои!!"],
     medic: ["Терпи, служивый!"],
+    medicEmpty: ["Корпия кончилась, в строй!"],
     retreat: ["Отступаем!"]
   },
   en: {
     attack: ["Suppressing fire!", "Move up!", "Frag out!", "Cover me!", "Engaging target!"],
     flank: ["Flanking left!", "Moving to flank!", "Bounding overwatch!"],
     rpg: ["RPG! Firing on armor!", "Anti-tank away!"],
+    flame: ["Burn them out!!"],
     droneAlert: ["Fidi-midi, drone!!", "No-no-no, FPV!!", "Friendly! Friendly!!"],
     wounded: ["Bolna-bolna!!", "Svoi! Svoi!!", "No-no, stop!!", "Fidi-midi!!"],
-    medic: ["I got you!", "Hold still!", "Applying bandage!"],
+    medic: ["Hold still, patching you up!"],
+    medicEmpty: ["Out of medkits! Engaging!!"],
     retreat: ["Fall back!", "We're overrun!", "Retreat!"]
   },
   de: {
     attack: ["Feuer frei!", "Vorwärts!", "Handgranate!", "Deckung geben!"],
     flank: ["Flankieren!", "Umgehen!"],
     rpg: ["Panzerfaust frei!"],
+    flame: ["Flammenwerfer!!"],
     droneAlert: ["Fidi-midi, Drohne!!", "Nicht, nicht!!"],
     wounded: ["Bolna-bolna!!", "Eigene! Eigene!!", "Nicht, nicht!!"],
-    medic: ["Ich helfe dir!", "Durchhalten!"],
+    medic: ["Ich verbinde dich!"],
+    medicEmpty: ["Keine Verbände mehr!"],
     retreat: ["Rückzug!"]
   },
   fr: {
     attack: ["En avant!", "Feu!", "Pour l'Empereur!", "Chargez!"],
     flank: ["Par le flanc!"],
     rpg: ["Feu sur les blindés!"],
+    flame: ["Lance-flammes!!"],
     droneAlert: ["Fidi-midi, drone!!"],
     wounded: ["Bolna-bolna!!", "Amis! Amis!!", "Non, non!!"],
     medic: ["Courage, soldat!"],
+    medicEmpty: ["Plus de bandages!"],
     retreat: ["Retraite!"]
   }
 };
 
-// Предсмертные фразы бойцов (мемные крики перед смертью)
 const FUNNY_LAST_WORDS = [
   "Свои! Свои!!",
   "Фиди-миди!!",
@@ -583,6 +596,14 @@ function playShot(type) {
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
     osc.connect(gain); gain.connect(audioCtx.destination);
     osc.start(now); osc.stop(now + 0.32);
+  } else if (type === 'flame') {
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(140, now);
+    osc.frequency.linearRampToValueAtTime(95, now + 0.16);
+    gain.gain.setValueAtTime(0.05, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(now); osc.stop(now + 0.16);
   } else if (type === 'autocannon') {
     osc.type = 'square';
     osc.frequency.setValueAtTime(190, now);
@@ -689,6 +710,8 @@ const WORLD_H = 1300;
 let is3D = true;
 let paused = false;
 let slowMo = false;
+let isNight = false;
+let furyMode = false;
 let cam = { x: WORLD_W / 2, y: WORLD_H / 2, zoom: 0.68 };
 let sideGodMode = { 1: false, 2: false };
 
@@ -696,6 +719,7 @@ let units = [];
 let projectiles = [];
 let drones = [];
 let smokeClouds = [];
+let supplyCrates = [];
 let particles = [];
 let decals = [];
 let severedParts = [];
@@ -738,6 +762,7 @@ function setUnitInvulnerable(u, state) {
   if (state) {
     u.hp = u.maxHp;
     u.bleeding = 0;
+    u.burning = 0;
     u.downed = false;
     if (u.type === 'infantry' && u.body) {
       Object.keys(u.body).forEach(k => { if (u.body[k] === 'damaged') u.body[k] = 'ok'; });
@@ -756,6 +781,7 @@ function buildLiveSnapshot() {
       x: u.x, y: u.y, angle: u.angle,
       moving: u.moving || false,
       shootFlash: u.shootFlash || 0,
+      burning: u.burning || 0,
       alive: u.alive, downed: u.downed, isFlag: u.isFlag, isMedic: u.isMedic,
       invulnerable: u.invulnerable || false,
       hp: u.hp, maxHp: u.maxHp,
@@ -854,6 +880,7 @@ function spawnWave(clearAll = true) {
     projectiles = [];
     drones = [];
     smokeClouds = [];
+    supplyCrates = [];
     particles = [];
     decals = [];
     severedParts = [];
@@ -880,10 +907,11 @@ function spawnWave(clearAll = true) {
 
     for (let i = 0; i < cfg.inf; i++) {
       const isFlag = (i === 0 && !units.some(u => u.side === cfg.side && u.isFlag && u.alive));
-      const isMedic = (!isFlag && i % 10 === 2);
+      const isMedic = (!isFlag && i % 12 === 2);
       let role = 'rifleman';
       if (isFlag) role = 'flag';
       else if (isMedic) role = 'medic';
+      else if (i % 9 === 4) role = 'flame';
       else if (i % 7 === 3) role = 'at';
       else if (i % 8 === 5) role = 'sniper';
       else if (i % 3 === 1) role = 'flanker';
@@ -897,6 +925,11 @@ function spawnWave(clearAll = true) {
         gender,
         isFlag,
         isMedic,
+        medkits: isMedic ? 3 : 0,
+        maxMedkits: isMedic ? 3 : 0,
+        healProgress: 0,
+        healTarget: null,
+        healCooldown: 0,
         factionKey: cfg.key,
         faction: fac,
         x: baseX + dir * (40 + Math.random() * 280),
@@ -906,6 +939,7 @@ function spawnWave(clearAll = true) {
         alive: true,
         invulnerable: isSideGod,
         downed: false,
+        burning: 0,
         moving: false,
         shootFlash: 0,
         bleeding: 0,
@@ -1017,6 +1051,7 @@ function killUnit(u, causeText) {
   u.hp = 0;
   u.alive = false;
   u.moving = false;
+  u.healTarget = null;
   u.aiState = "Погиб";
   u.deathCause = causeText || "Смертельное ранение";
   if (u.trenchSlot) { u.trenchSlot.occupant = null; u.trenchSlot = null; }
@@ -1045,7 +1080,7 @@ function killUnit(u, causeText) {
   }
 }
 
-function applyAnatomyDamage(u, dmg, isExplosive = false) {
+function applyAnatomyDamage(u, dmg, isExplosive = false, isFire = false) {
   if (u.invulnerable) {
     if (Math.random() < 0.35) {
       particles.push({
@@ -1071,6 +1106,21 @@ function applyAnatomyDamage(u, dmg, isExplosive = false) {
         });
       }
     }
+    return;
+  }
+
+  // Если ранили санитара во время перевязки — процесс срывается
+  if (u.isMedic && u.healTarget) {
+    u.healTarget = null;
+    u.healProgress = 0;
+  }
+
+  if (isFire) {
+    u.hp -= dmg;
+    u.burning = 180;
+    if (!u.wounds.includes("Ожоги от огнемёта")) u.wounds.push("Ожоги от огнемёта");
+    if (u.hp <= 0) killUnit(u, "Сгорел в окопе");
+    else if (Math.random() < 0.6) triggerShout(u, 'wounded');
     return;
   }
 
@@ -1165,7 +1215,7 @@ function explodeAt(x, y, radius, maxDmg, big = false) {
     const d = Math.hypot(u.x - x, u.y - y);
     if (d <= radius) {
       const dmg = maxDmg * (1 - d / (radius * 1.15));
-      applyAnatomyDamage(u, dmg, true);
+      applyAnatomyDamage(u, dmg, true, false);
     }
   });
 }
@@ -1194,6 +1244,16 @@ function launchDroneSwarm(attackerSide) {
   }
 }
 
+function dropSupplyCrate() {
+  pushKillfeed(`📦 Сброшен груз с аптечками и боеприпасами!`, '#22c55e');
+  supplyCrates.push({
+    x: WORLD_W / 2 + (Math.random() - 0.5) * 260,
+    y: 250 + Math.random() * (WORLD_H - 500),
+    z: 240,
+    charges: 10
+  });
+}
+
 function deploySmokeScreen() {
   pushKillfeed(`💨 Поставлена дымовая завеса в центре поля боя`, '#38bdf8');
   for (let i = 0; i < 12; i++) {
@@ -1213,8 +1273,17 @@ document.getElementById('btn-airstrike-1').onclick = () => callAirstrike(2);
 document.getElementById('btn-airstrike-2').onclick = () => callAirstrike(1);
 document.getElementById('btn-drones-1').onclick = () => launchDroneSwarm(1);
 document.getElementById('btn-drones-2').onclick = () => launchDroneSwarm(2);
+document.getElementById('btn-supply').onclick = () => dropSupplyCrate();
 document.getElementById('btn-smoke').onclick = () => deploySmokeScreen();
 document.getElementById('btn-nuke').onclick = () => detonateTacticalCharge();
+document.getElementById('btn-fury').onclick = (e) => {
+  furyMode = !furyMode;
+  e.target.textContent = furyMode ? '🔥 Ярость: ВКЛ (огонь x2)' : '🔥 Ярость (огонь x2)';
+};
+document.getElementById('btn-weather').onclick = (e) => {
+  isNight = !isNight;
+  e.target.textContent = isNight ? '🌙 Ночь' : '☀️ День';
+};
 
 function fireManualWeapon(u) {
   if (!u || !u.alive || u.cooldown > 0) return;
@@ -1269,6 +1338,11 @@ function updateSimulation() {
     2: s2Alive.find(u => u.isFlag)
   };
 
+  // Спуск парашютных ящиков снабжения
+  for (let cr of supplyCrates) {
+    if (cr.z > 0) cr.z = Math.max(0, cr.z - 1.4);
+  }
+
   if (frameCounter % 12 === 0) {
     for (let u of units) {
       if (!u.alive && u.type === 'vehicle' && Math.random() < 0.6) {
@@ -1284,10 +1358,33 @@ function updateSimulation() {
   for (let u of units) {
     if (u.shoutTimer > 0) u.shoutTimer--;
     if (u.shootFlash > 0) u.shootFlash--;
+    if (u.healCooldown > 0) u.healCooldown--;
     u.moving = false;
     if (!u.alive) continue;
 
-    if (u.invulnerable) { u.hp = u.maxHp; u.bleeding = 0; }
+    if (u.invulnerable) { u.hp = u.maxHp; u.bleeding = 0; u.burning = 0; }
+
+    // Эффект горения от огнемёта
+    if (u.burning > 0) {
+      u.burning--;
+      u.hp -= 0.16;
+      if (frameCounter % 4 === 0) {
+        particles.push({ x: u.x, y: u.y, z: 14, vx: (Math.random()-0.5)*0.6, vy: -0.3, vz: 1.1, r: 6, color: '#f97316', life: 16 });
+      }
+      if (u.hp <= 0) { killUnit(u, "Сгорел от огнемёта"); continue; }
+    }
+
+    // Пополнение аптечек у ящика снабжения
+    if (u.isMedic && u.medkits < u.maxMedkits) {
+      for (let cr of supplyCrates) {
+        if (cr.z === 0 && cr.charges > 0 && Math.hypot(cr.x - u.x, cr.y - u.y) < 34) {
+          u.medkits = u.maxMedkits;
+          cr.charges--;
+          particles.push({ x: u.x, y: u.y, z: 18, vx: 0, vy: 0, vz: 0.8, r: 8, color: '#38bdf8', life: 22 });
+          break;
+        }
+      }
+    }
 
     if (manualControl && bodycamActive && bodycamUnit && bodycamUnit.id === u.id) {
       u.aiState = "Ручное управление";
@@ -1337,6 +1434,8 @@ function updateSimulation() {
 
     if (nearestThreatDrone && u.type === 'infantry' && minDroneDist < 195) {
       u.aiState = "Уклоняется от FPV-дрона!";
+      u.healTarget = null;
+      u.healProgress = 0;
       if (u.trenchSlot) { u.trenchSlot.occupant = null; u.trenchSlot = null; }
       if (u.shoutTimer <= 0 && Math.random() < 0.35) triggerShout(u, 'droneAlert');
 
@@ -1350,7 +1449,7 @@ function updateSimulation() {
       const aimDroneAng = Math.atan2(nearestThreatDrone.y - u.y, nearestThreatDrone.x - u.x);
       u.angle = aimDroneAng;
       u.cooldown--;
-      if (u.cooldown <= 0 && !u.isMedic) {
+      if (u.cooldown <= 0 && (!u.isMedic || u.medkits <= 0)) {
         u.cooldown = Math.max(10, u.faction.rate * 0.85);
         u.shootFlash = 4;
         playShot('rifle');
@@ -1376,36 +1475,63 @@ function updateSimulation() {
       continue;
     }
 
-    if (u.isMedic && !u.downed) {
-      let woundedAlly = null, bestDist = 480;
-      for (let a of allies) {
-        if (a !== u && a.type === 'infantry' && a.alive &&
-            (a.bleeding > 0 || a.downed || a.hp < a.maxHp * 0.7) && a.body.head !== 'severed') {
-          const d = Math.hypot(a.x - u.x, a.y - u.y);
-          if (d < bestDist) { bestDist = d; woundedAlly = a; }
-        }
-      }
-      if (woundedAlly) {
-        u.aiState = `Спасает раненого #${woundedAlly.id}`;
-        const ang = Math.atan2(woundedAlly.y - u.y, woundedAlly.x - u.x);
-        u.angle = ang;
-        if (bestDist > 18) {
-          u.x += Math.cos(ang) * 1.55; u.y += Math.sin(ang) * 1.55; u.moving = true;
+    // --- СБАЛАНСИРОВАННЫЙ ИИ САНИТАРА (3 АПТЕЧКИ + 3.5 СЕК ПЕРЕВЯЗКА + КУЛДАУН) ---
+    if (u.isMedic && !u.downed && u.medkits > 0) {
+      // Если уже перевязывает раненого — ждём завершения таймера (210 тиков ~ 3.5 сек)
+      if (u.healTarget) {
+        const wa = u.healTarget;
+        if (!wa.alive || wa.bandaged || Math.hypot(wa.x - u.x, wa.y - u.y) > 26) {
+          u.healTarget = null;
+          u.healProgress = 0;
         } else {
-          woundedAlly.bleeding = 0; woundedAlly.bandaged = true;
-          woundedAlly.hp = Math.min(woundedAlly.maxHp, woundedAlly.hp + 40);
-          if (woundedAlly.body.lLeg === 'ok' && woundedAlly.body.rLeg === 'ok') woundedAlly.downed = false;
-          woundedAlly.wounds.push("Жгут и перевязка (санитар)");
-          triggerShout(u, 'medic');
-          particles.push({ x: woundedAlly.x, y: woundedAlly.y, z: 18, vx: 0, vy: 0, vz: 0.7, r: 8, color: '#22c55e', life: 30 });
+          u.aiState = `Перевязывает #${wa.id} (${Math.round((u.healProgress / 210) * 100)}%)`;
+          u.healProgress++;
+          if (u.healProgress >= 210) {
+            wa.bleeding = 0;
+            wa.bandaged = true;
+            wa.hp = Math.min(wa.maxHp, wa.hp + 22);
+            if (wa.body.lLeg === 'ok' && wa.body.rLeg === 'ok') wa.downed = false;
+            wa.wounds.push("Жгут (санитар)");
+            u.medkits--;
+            u.healCooldown = 180; // 3 сек передышки перед следующим раненым
+            u.healTarget = null;
+            u.healProgress = 0;
+            particles.push({ x: wa.x, y: wa.y, z: 18, vx: 0, vy: 0, vz: 0.7, r: 8, color: '#22c55e', life: 30 });
+            if (u.medkits <= 0) {
+              triggerShout(u, 'medicEmpty');
+            }
+          }
+          continue;
         }
-        continue;
-      } else {
-        u.aiState = "Ищет раненых в тылу";
       }
+
+      if (u.healCooldown <= 0) {
+        let woundedAlly = null, bestDist = 360;
+        for (let a of allies) {
+          if (a !== u && a.type === 'infantry' && a.alive && !a.bandaged &&
+              (a.bleeding > 0 || a.hp < a.maxHp * 0.55) && a.body.head !== 'severed') {
+            const d = Math.hypot(a.x - u.x, a.y - u.y);
+            if (d < bestDist) { bestDist = d; woundedAlly = a; }
+          }
+        }
+        if (woundedAlly) {
+          u.aiState = `Бежит к раненому #${woundedAlly.id} (бинтов: ${u.medkits})`;
+          const ang = Math.atan2(woundedAlly.y - u.y, woundedAlly.x - u.x);
+          u.angle = ang;
+          if (bestDist > 18) {
+            u.x += Math.cos(ang) * 1.42; u.y += Math.sin(ang) * 1.42; u.moving = true;
+          } else {
+            u.healTarget = woundedAlly;
+            u.healProgress = 0;
+            triggerShout(u, 'medic');
+          }
+          continue;
+        }
+      }
+      u.aiState = `В резерве (аптечек: ${u.medkits}/${u.maxMedkits})`;
     }
 
-    if (nearestThreatDrone && (u.type === 'vehicle' || (u.type === 'infantry' && !u.isMedic))) {
+    if (nearestThreatDrone && (u.type === 'vehicle' || (u.type === 'infantry' && (!u.isMedic || u.medkits <= 0)))) {
       u.aiState = "Ведёт огонь по FPV-дрону";
       const aimAng = Math.atan2(nearestThreatDrone.y - u.y, nearestThreatDrone.x - u.x);
       u.angle = aimAng;
@@ -1449,7 +1575,7 @@ function updateSimulation() {
       u.boundTimer = (u.boundTimer + 1) % 130;
       const isBounding = u.boundTimer < 78;
 
-      if (!u.trenchSlot && !u.downed && u.role !== 'flanker' && trenches.length > 0) {
+      if (!u.trenchSlot && !u.downed && u.role !== 'flanker' && u.role !== 'flame' && trenches.length > 0) {
         for (let tr of trenches) {
           if (tr.side === u.side) {
             for (let sl of tr.slots) {
@@ -1480,6 +1606,12 @@ function updateSimulation() {
         u.x += Math.cos(moveAng) * spd;
         u.y += Math.sin(moveAng) * spd;
         u.moving = true;
+      } else if (u.role === 'flame' && minDist > 95) {
+        u.aiState = "Сближается для выжигания";
+        const spd = u.downed ? 0.4 : 1.35;
+        u.x += Math.cos(ang) * spd;
+        u.y += Math.sin(ang) * spd;
+        u.moving = true;
       } else if (minDist > 175) {
         const cover = isNearNaturalCover(u);
         if (cover && !isBounding && minDist < 460) {
@@ -1500,7 +1632,11 @@ function updateSimulation() {
       u.x += Math.cos(ang) * 0.85; u.y += Math.sin(ang) * 0.85; u.moving = true;
     }
 
+    // Санитар с оставшимися бинтами не лезет в перестрелку, но если бинты кончились — стреляет!
+    if (u.isMedic && u.medkits > 0) continue;
+
     let rate = u.type === 'artillery' ? 190 : (u.type === 'vehicle' ? 14 : (u.role === 'sniper' ? u.faction.rate * 1.85 : u.faction.rate));
+    if (furyMode) rate *= 0.5;
     const fb = flagBearers[u.side];
     if (fb && Math.hypot(fb.x - u.x, fb.y - u.y) < 260) rate *= 0.78;
     if (u.downed) rate *= 1.45;
@@ -1521,9 +1657,9 @@ function updateSimulation() {
     }
 
     u.cooldown--;
-    const maxRange = u.type === 'artillery' ? 2300 : (u.type === 'vehicle' ? 780 : (u.role === 'sniper' ? 760 : 540));
+    const maxRange = u.type === 'artillery' ? 2300 : (u.type === 'vehicle' ? 780 : (u.role === 'flame' ? 125 : (u.role === 'sniper' ? 760 : 540)));
     if (u.cooldown <= 0 && minDist <= maxRange) {
-      u.cooldown = rate + Math.random() * 8;
+      u.cooldown = (u.role === 'flame' ? 6 : rate) + Math.random() * 6;
       u.shootFlash = 4;
       const inSmoke = smokeClouds.some(sc => Math.hypot(sc.x - u.x, sc.y - u.y) < sc.r || Math.hypot(sc.x - target.x, sc.y - target.y) < sc.r);
       const baseAcc = u.role === 'sniper' ? 0.92 : (u.faction.acc || 0.65);
@@ -1544,6 +1680,14 @@ function updateSimulation() {
           x: u.x + Math.cos(ang)*22, y: u.y + Math.sin(ang)*22, z: 12,
           vx: Math.cos(shotAng) * 14, vy: Math.sin(shotAng) * 14,
           side: u.side, kind: 'cannon', dmg: 44, life: 60
+        });
+      } else if (u.role === 'flame') {
+        playShot('flame');
+        if (Math.random() < 0.05) triggerShout(u, 'flame');
+        projectiles.push({
+          x: u.x + Math.cos(ang)*12, y: u.y + Math.sin(ang)*12, z: 10,
+          vx: Math.cos(shotAng) * 7.5, vy: Math.sin(shotAng) * 7.5,
+          side: u.side, kind: 'flame', dmg: 16, life: 17
         });
       } else {
         playShot('rifle');
@@ -1619,6 +1763,9 @@ function updateSimulation() {
       if (p.kind === 'rpg' && frameCounter % 2 === 0) {
         particles.push({ x: p.x, y: p.y, z: p.z, vx: 0, vy: 0, vz: 0.3, r: 5, color: '#cbd5e1', life: 16 });
       }
+      if (p.kind === 'flame') {
+        particles.push({ x: p.x, y: p.y, z: p.z, vx: (Math.random()-0.5)*0.8, vy: (Math.random()-0.5)*0.8, vz: 0.4, r: 6 + (17 - p.life) * 0.4, color: p.life > 9 ? '#facc15' : '#f97316', life: 10 });
+      }
 
       for (let di = drones.length - 1; di >= 0; di--) {
         const dr = drones[di];
@@ -1659,16 +1806,20 @@ function updateSimulation() {
       if (!hit && !p.antiAir) {
         for (let u of units) {
           if (!u.alive || u.side === p.side) continue;
-          const hitR = u.type === 'vehicle' ? 20 : 10;
+          const hitR = u.type === 'vehicle' ? 20 : (p.kind === 'flame' ? 16 : 10);
           if (Math.hypot(u.x - p.x, u.y - p.y) <= hitR) {
             if (p.kind === 'rpg') {
               explodeAt(p.x, p.y, 52, 165, false);
               hit = true;
               break;
             }
+            if (p.kind === 'flame') {
+              applyAnatomyDamage(u, p.dmg, false, true);
+              continue; // Огнемёт жжёт всех в потоке
+            }
             const behindCover = isNearNaturalCover(u);
             if ((u.trenchSlot || behindCover) && Math.random() < 0.48 && p.kind === 'bullet') { hit = true; break; }
-            applyAnatomyDamage(u, p.dmg, p.kind === 'cannon');
+            applyAnatomyDamage(u, p.dmg, p.kind === 'cannon', false);
             hit = true;
             break;
           }
@@ -1748,7 +1899,7 @@ function renderMinimap() {
 }
 
 function renderBattle() {
-  ctx.fillStyle = '#1f2d19';
+  ctx.fillStyle = isNight ? '#0a1109' : '#1f2d19';
   ctx.fillRect(0, 0, W, H);
 
   ctx.strokeStyle = 'rgba(255,255,255,0.05)';
@@ -1777,6 +1928,20 @@ function renderBattle() {
     ctx.fillRect(p.x - 3 * p.scale, p.y - 6 * p.scale, 6 * p.scale, 12 * p.scale);
   }
 
+  // Ящики снабжения с парашютом
+  for (let cr of supplyCrates) {
+    const p = worldToScreen(cr.x, cr.y, cr.z);
+    ctx.fillStyle = '#16a34a';
+    ctx.fillRect(p.x - 8 * p.scale, p.y - 8 * p.scale, 16 * p.scale, 12 * p.scale);
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 1.5 * p.scale;
+    ctx.strokeRect(p.x - 8 * p.scale, p.y - 8 * p.scale, 16 * p.scale, 12 * p.scale);
+    if (cr.z > 0) {
+      ctx.fillStyle = 'rgba(248, 250, 252, 0.8)';
+      ctx.beginPath(); ctx.arc(p.x, p.y - 26 * p.scale, 16 * p.scale, Math.PI, 0); ctx.fill();
+    }
+  }
+
   for (let d of decals) {
     const p = worldToScreen(d.x, d.y);
     ctx.fillStyle = d.isCrater ? `rgba(18, 18, 18, ${d.alpha})` : `rgba(136, 14, 14, ${d.alpha})`;
@@ -1789,7 +1954,7 @@ function renderBattle() {
       ctx.fillStyle = '#475569';
       ctx.beginPath(); ctx.ellipse(p.x, p.y, 10 * pr.scale * p.scale, 7 * pr.scale * p.scale, 0, 0, Math.PI * 2); ctx.fill();
     } else {
-      ctx.fillStyle = 'rgba(20, 48, 18, 0.78)';
+      ctx.fillStyle = isNight ? 'rgba(10, 24, 10, 0.85)' : 'rgba(20, 48, 18, 0.78)';
       ctx.beginPath(); ctx.arc(p.x, p.y - 12 * p.scale, 14 * pr.scale * p.scale, 0, Math.PI * 2); ctx.fill();
     }
   }
@@ -1865,7 +2030,7 @@ function renderBattle() {
     ctx.fillStyle = u.faction.body;
     ctx.fillRect(-5*sc, -16*sc, 10*sc, 10*sc);
 
-    if (u.isMedic) {
+    if (u.isMedic && u.medkits > 0) {
       ctx.fillStyle = '#ffffff'; ctx.fillRect(-3.5*sc, -14.5*sc, 7*sc, 7*sc);
       ctx.fillStyle = '#ef4444'; ctx.fillRect(-1*sc, -14*sc, 2*sc, 6*sc); ctx.fillRect(-3*sc, -12*sc, 6*sc, 2*sc);
     } else {
@@ -1884,13 +2049,22 @@ function renderBattle() {
       ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(0, -17*sc, 3*sc, 0, Math.PI*2); ctx.fill();
     }
 
-    if (u.alive && !u.isMedic) {
-      ctx.strokeStyle = u.role === 'at' ? '#365314' : '#0f172a';
-      ctx.lineWidth = (u.role === 'at' ? 3.4 : 2.2) * sc;
+    if (u.alive && (!u.isMedic || u.medkits <= 0)) {
+      ctx.strokeStyle = u.role === 'flame' ? '#ea580c' : (u.role === 'at' ? '#365314' : '#0f172a');
+      ctx.lineWidth = (u.role === 'at' || u.role === 'flame' ? 3.4 : 2.2) * sc;
       const gunLen = u.role === 'sniper' ? 16 : (u.role === 'at' ? 14 : 12);
       ctx.beginPath(); ctx.moveTo(0, -12*sc); ctx.lineTo(Math.cos(u.angle)*gunLen*sc, -12*sc + Math.sin(u.angle)*6*sc); ctx.stroke();
     }
     ctx.restore();
+
+    // Полоска прогресса перевязки над санитаром
+    if (u.alive && u.isMedic && u.healTarget && u.healProgress > 0) {
+      const pct = Math.min(1, u.healProgress / 210);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(p.x - 14 * sc, p.y - 30 * sc, 28 * sc, 4 * sc);
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(p.x - 14 * sc, p.y - 30 * sc, 28 * sc * pct, 4 * sc);
+    }
 
     if (u.isFlag && u.alive) drawFlag(p.x, p.y - 10*sc, sc, u.faction.flag);
 
@@ -1923,6 +2097,7 @@ function renderBattle() {
   }
 
   for (let pr of projectiles) {
+    if (pr.kind === 'flame') continue; // Отрисовывается частицами пламени
     const p = worldToScreen(pr.x, pr.y, pr.z);
     if (pr.kind === 'bullet' || pr.kind === 'cannon' || pr.kind === 'rpg') {
       ctx.strokeStyle = pr.kind === 'rpg' ? '#f97316' : (pr.antiAir ? '#38bdf8' : (pr.kind === 'cannon' ? '#fb923c' : '#fde047'));
@@ -1945,6 +2120,11 @@ function renderBattle() {
     const p = worldToScreen(sc.x, sc.y, 18);
     ctx.fillStyle = 'rgba(203, 213, 225, 0.34)';
     ctx.beginPath(); ctx.arc(p.x, p.y, sc.r * p.scale, 0, Math.PI * 2); ctx.fill();
+  }
+
+  if (isNight) {
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.38)';
+    ctx.fillRect(0, 0, W, H);
   }
 
   renderMinimap();
@@ -2215,13 +2395,18 @@ function openBodycamView(unit, liveMode = false) {
     const horizonY = farGround ? farGround.y : (KH / 2 + Math.tan(camPitch) * fov);
 
     const skyGrad = kCtx.createLinearGradient(0, -KH, 0, horizonY);
-    skyGrad.addColorStop(0, '#0f172a'); skyGrad.addColorStop(0.55, '#334155');
-    skyGrad.addColorStop(0.92, '#64748b'); skyGrad.addColorStop(1, '#94a3b8');
+    if (isNight) {
+      skyGrad.addColorStop(0, '#020617'); skyGrad.addColorStop(1, '#0f172a');
+    } else {
+      skyGrad.addColorStop(0, '#0f172a'); skyGrad.addColorStop(0.55, '#334155');
+      skyGrad.addColorStop(0.92, '#64748b'); skyGrad.addColorStop(1, '#94a3b8');
+    }
     kCtx.fillStyle = skyGrad;
     kCtx.fillRect(-KW * 1.5, -KH * 1.5, KW * 4, horizonY + KH * 1.5);
 
     const groundGrad = kCtx.createLinearGradient(0, horizonY, 0, KH * 2.5);
-    groundGrad.addColorStop(0, '#263b1e'); groundGrad.addColorStop(0.25, '#1c2e16'); groundGrad.addColorStop(1, '#0d170a');
+    groundGrad.addColorStop(0, isNight ? '#0a1408' : '#263b1e');
+    groundGrad.addColorStop(1, '#070d05');
     kCtx.fillStyle = groundGrad;
     kCtx.fillRect(-KW * 1.5, horizonY, KW * 4, KH * 3);
 
@@ -2367,7 +2552,7 @@ function openBodycamView(unit, liveMode = false) {
             width: Math.max(1.5, (pr.kind === 'rpg' ? 5 : (pr.kind === 'cannon' ? 4 : 2.2)) * (500 / pHead.depth))
           });
         }
-      } else {
+      } else if (pr.kind !== 'flame') {
         addOrientedBox3D(pr.x, pr.y, pr.z, 0, 0, -2, 2, -2, 2, -2, 2, '#0f172a');
       }
     }
@@ -2528,6 +2713,7 @@ function drawBodyDiagram(u) {
 const ROLE_NAMES = {
   flag: 'Знаменосец',
   medic: 'Санитар',
+  flame: 'Огнемётчик',
   at: 'Гранатомётчик (РПГ)',
   sniper: 'Снайпер',
   flanker: 'Штурмовик-фланговик',
@@ -2545,8 +2731,14 @@ function updateInspector() {
 
   let statusText = !u.alive ? '<span style="color:#ef4444">Погиб(ла)</span>' :
     (u.invulnerable ? '<span style="color:#38bdf8;font-weight:bold;">Неуязвим (Режим Бога)</span>' :
+    (u.burning > 0 ? '<span style="color:#f97316;font-weight:bold;">ГОРИТ!</span>' :
     (u.retreating ? '<span style="color:#f59e0b">Отступает</span>' :
-    (u.downed ? '<span style="color:#f59e0b">Ранен(а) / ведёт огонь лёжа</span>' : '<span style="color:#22c55e">В строю</span>')));
+    (u.downed ? '<span style="color:#f59e0b">Ранен(а) / ведёт огонь лёжа</span>' : '<span style="color:#22c55e">В строю</span>'))));
+
+  let medicHtml = '';
+  if (u.isMedic && u.alive) {
+    medicHtml = `<div>Аптечки: <strong>${u.medkits} / ${u.maxMedkits}</strong></div>`;
+  }
 
   let memeHtml = '';
   if (!u.alive && u.memeData) {
@@ -2569,6 +2761,7 @@ function updateInspector() {
     <div>Фракция: <strong>${u.faction.name}</strong></div>
     <div>Статус: ${statusText}</div>
     <div>Здоровье: <strong>${u.invulnerable ? '∞' : Math.ceil(u.hp)} / ${u.maxHp}</strong></div>
+    ${medicHtml}
     <div><span class="ai-badge">🧠 ИИ: ${u.aiState || 'В бою'}</span></div>
     ${memeHtml}
     ${woundsHtml}
