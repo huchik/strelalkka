@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<title>Тактический Симулятор Сражений v9.5 — Сбитие дронов и уклонение</title>
+<title>Тактический Симулятор Сражений v10.0 — Tactical AI Edition</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
   body {
@@ -102,7 +102,7 @@
   .s1-text { color: #60a5fa; }
   .s2-text { color: #f87171; }
 
-  /* Лента убийств (Killfeed) */
+  /* Лента убийств */
   #killfeed {
     position: absolute;
     top: 12px;
@@ -115,7 +115,7 @@
     max-width: 320px;
   }
   .kf-item {
-    background: rgba(15, 20, 28, 0.8);
+    background: rgba(15, 20, 28, 0.82);
     border-left: 3px solid #ef4444;
     padding: 4px 8px;
     border-radius: 4px;
@@ -145,7 +145,7 @@
     position: absolute;
     bottom: 14px;
     left: 14px;
-    width: 365px;
+    width: 375px;
     background: rgba(18, 22, 30, 0.96);
     border: 1px solid #4b5563;
     border-radius: 10px;
@@ -168,6 +168,17 @@
   #inspector-body { display: flex; gap: 12px; align-items: flex-start; }
   #body-diagram { background: #0f1319; border: 1px solid #334155; border-radius: 6px; flex-shrink: 0; }
   #inspector-info { font-size: 12px; line-height: 1.45; flex: 1; }
+  .ai-badge {
+    display: inline-block;
+    background: rgba(56, 189, 248, 0.18);
+    border: 1px solid #38bdf8;
+    color: #7dd3fc;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    margin-top: 3px;
+  }
   .wound-tag {
     display: inline-block;
     background: rgba(220, 38, 38, 0.25);
@@ -196,7 +207,7 @@
     display: none;
   }
 
-  /* Оверлей 3D Bodycam + Ручное управление */
+  /* Оверлей 3D Bodycam */
   #killcam-overlay {
     position: absolute;
     inset: 0;
@@ -281,7 +292,7 @@
   <div class="faction-panel f1-border">
     <strong class="s1-text">С1:</strong>
     <select id="f1-select"></select>
-    <span>Пех:</span><input type="number" id="f1-inf" value="40" min="0" max="300">
+    <span>Пех:</span><input type="number" id="f1-inf" value="42" min="0" max="300">
     <span>Тех:</span><input type="number" id="f1-veh" value="3" min="0" max="100">
     <span>Арт:</span><input type="number" id="f1-art" value="2" min="0" max="100">
     <button id="btn-god-s1" class="btn-god">🛡️ Бог С1</button>
@@ -290,7 +301,7 @@
   <div class="faction-panel f2-border">
     <strong class="s2-text">С2:</strong>
     <select id="f2-select"></select>
-    <span>Пех:</span><input type="number" id="f2-inf" value="40" min="0" max="300">
+    <span>Пех:</span><input type="number" id="f2-inf" value="42" min="0" max="300">
     <span>Тех:</span><input type="number" id="f2-veh" value="3" min="0" max="100">
     <span>Арт:</span><input type="number" id="f2-art" value="2" min="0" max="100">
     <button id="btn-god-s2" class="btn-god">🛡️ Бог С2</button>
@@ -304,6 +315,7 @@
   </label>
 
   <button id="btn-view" class="btn-amber">Вид: 3D</button>
+  <button id="btn-slowmo" class="btn-cyan">⏱ Slow-Mo: ВЫКЛ</button>
   <button id="btn-sound" class="btn-purple">Звук: ВКЛ</button>
   <button id="btn-shouts" class="btn-purple">Крики: ВКЛ</button>
   <button id="btn-start" class="btn-green">В БОЙ</button>
@@ -316,15 +328,14 @@
   </div>
 </div>
 
-<!-- ПАНЕЛЬ ТАКТИЧЕСКОЙ ПОДДЕРЖКИ -->
 <div id="tactical-bar">
   <strong style="color:#94a3b8;">⚡ ТАКТИКА:</strong>
   <button id="btn-airstrike-1" class="btn-red">✈️ Авиаудар по С2</button>
   <button id="btn-airstrike-2" class="btn-red">✈️ Авиаудар по С1</button>
   <button id="btn-drones-1" class="btn-amber">🛸 Рой FPV-дронов С1</button>
   <button id="btn-drones-2" class="btn-amber">🛸 Рой FPV-дронов С2</button>
-  <button id="btn-smoke" class="btn-cyan">💨 Дымовая завеса (центр)</button>
-  <button id="btn-nuke" class="btn-purple" style="margin-left:auto;">☢️ Тактический заряд (центр)</button>
+  <button id="btn-smoke" class="btn-cyan">💨 Дымовая завеса</button>
+  <button id="btn-nuke" class="btn-purple" style="margin-left:auto;">☢️ Тактический заряд</button>
 </div>
 
 <div id="canvas-wrap">
@@ -376,6 +387,8 @@ const FACTIONS = {
 const SHOUTS = {
   ru: {
     attack: ["Вперёд!", "Огонь на подавление!", "Работаем, братья!", "Держать строй!", "Дави их!", "Гранату кидаю!"],
+    flank: ["Обходим с фланга!", "Заходим в борт!", "Прикрой, делаю рывок!"],
+    rpg: ["Вижу броню, выстрел!", "Бью по технике!"],
     droneAlert: ["ДРОН!! Разбегаемся!!", "Воздух! FPV летит!!", "Сбивай его!!", "Уходи, дрон пикирует!!"],
     wounded: ["Санитара!!", "Меня зацепило!", "Ааа, нога!!", "Перевяжите меня!", "Кровью истекаю!"],
     medic: ["Сейчас перевяжу!", "Терпи, сейчас жгут наложу!"],
@@ -383,6 +396,8 @@ const SHOUTS = {
   },
   ru_ww2: {
     attack: ["Урааа!!", "За Родину!", "Огонь по фашистам!", "Ни шагу назад!", "Бей гадов!"],
+    flank: ["Берём во фланг!", "В обход, братцы!"],
+    rpg: ["Граната по танку!", "Бей броню!"],
     droneAlert: ["Воздух!! Вражеский аппарат!!", "Разбегайсь!!", "Огонь в небо!!"],
     wounded: ["Санитара!", "Ранен я!", "Братцы, помогите!"],
     medic: ["Держись, родной!", "Сейчас перевяжу!"],
@@ -390,6 +405,8 @@ const SHOUTS = {
   },
   ru_1812: {
     attack: ["В штыки! Ура!", "За Веру и Царя!", "Пли!", "Сомкнуть ряды!"],
+    flank: ["Заходи с фланга!", "Охватить неприятеля!"],
+    rpg: ["Бей по батарее!"],
     droneAlert: ["Спасайся, огненный змей!!", "Врассыпную!!"],
     wounded: ["Братцы, ранен!", "Лекаря!"],
     medic: ["Терпи, служивый!"],
@@ -397,6 +414,8 @@ const SHOUTS = {
   },
   en: {
     attack: ["Suppressing fire!", "Move up!", "Frag out!", "Cover me!", "Engaging target!"],
+    flank: ["Flanking left!", "Moving to flank!", "Bounding overwatch!"],
+    rpg: ["RPG! Firing on armor!", "Anti-tank away!"],
     droneAlert: ["DRONE!! Scatter!!", "FPV inbound! Shoot it down!!", "Take cover, drone!!"],
     wounded: ["Medic!!", "I'm hit!", "Man down!", "Aaagh, my leg!"],
     medic: ["I got you!", "Hold still!", "Applying bandage!"],
@@ -404,6 +423,8 @@ const SHOUTS = {
   },
   de: {
     attack: ["Feuer frei!", "Vorwärts!", "Handgranate!", "Deckung geben!"],
+    flank: ["Flankieren!", "Umgehen!"],
+    rpg: ["Panzerfaust frei!"],
     droneAlert: ["Drohne!! Deckung!!", "Abschießen!!"],
     wounded: ["Sanitäter!!", "Ich bin verwundet!", "Hilfe!"],
     medic: ["Ich helfe dir!", "Durchhalten!"],
@@ -411,6 +432,8 @@ const SHOUTS = {
   },
   fr: {
     attack: ["En avant!", "Feu!", "Pour l'Empereur!", "Chargez!"],
+    flank: ["Par le flanc!"],
+    rpg: ["Feu sur les blindés!"],
     droneAlert: ["Drone!! Dispersez-vous!!"],
     wounded: ["Médecin!", "Je suis touché!"],
     medic: ["Courage, soldat!"],
@@ -450,6 +473,14 @@ function playShot(type) {
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
     osc.connect(gain); gain.connect(audioCtx.destination);
     osc.start(now); osc.stop(now + 0.45);
+  } else if (type === 'rpg') {
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(260, now);
+    osc.frequency.exponentialRampToValueAtTime(85, now + 0.32);
+    gain.gain.setValueAtTime(0.13, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(now); osc.stop(now + 0.32);
   } else if (type === 'autocannon') {
     osc.type = 'square';
     osc.frequency.setValueAtTime(190, now);
@@ -555,6 +586,7 @@ const WORLD_W = 2400;
 const WORLD_H = 1300;
 let is3D = true;
 let paused = false;
+let slowMo = false;
 let cam = { x: WORLD_W / 2, y: WORLD_H / 2, zoom: 0.68 };
 let sideGodMode = { 1: false, 2: false };
 
@@ -617,6 +649,7 @@ function buildLiveSnapshot() {
     tick: frameCounter,
     units: units.map(u => ({
       id: u.id, side: u.side, type: u.type, gender: u.gender || 'm', era: u.faction.era,
+      role: u.role || 'rifleman',
       x: u.x, y: u.y, angle: u.angle,
       moving: u.moving || false,
       shootFlash: u.shootFlash || 0,
@@ -737,11 +770,20 @@ function spawnWave(clearAll = true) {
     for (let i = 0; i < cfg.inf; i++) {
       const isFlag = (i === 0 && !units.some(u => u.side === cfg.side && u.isFlag && u.alive));
       const isMedic = (!isFlag && i % 10 === 2);
-      const gender = isMedic ? (Math.random() < 0.7 ? 'f' : 'm') : (Math.random() < 0.3 ? 'f' : 'm');
+      // Специализация бойцов ИИ: гранатомётчик (AT), снайпер (sniper), фланговый штурмовик (flanker), стрелок (rifleman)
+      let role = 'rifleman';
+      if (isFlag) role = 'flag';
+      else if (isMedic) role = 'medic';
+      else if (i % 7 === 3) role = 'at';
+      else if (i % 8 === 5) role = 'sniper';
+      else if (i % 3 === 1) role = 'flanker';
+
+      const gender = isMedic ? (Math.random() < 0.7 ? 'f' : 'm') : (Math.random() < 0.28 ? 'f' : 'm');
       const u = {
         id: unitIdCounter++,
         side: cfg.side,
         type: 'infantry',
+        role,
         gender,
         isFlag,
         isMedic,
@@ -759,11 +801,16 @@ function spawnWave(clearAll = true) {
         bleeding: 0,
         bandaged: false,
         cooldown: Math.random() * 30,
+        rpgCd: 120 + Math.random() * 140,
         grenadeCd: 180 + Math.random() * 240,
         angle: dir === 1 ? 0 : Math.PI,
         trenchSlot: null,
+        coverProp: null,
         retreating: false,
         evadeDir: (i % 2 === 0 ? 1 : -1),
+        flankSide: (i % 2 === 0 ? -1 : 1),
+        aiState: "Наступление",
+        boundTimer: Math.floor(Math.random() * 90),
         body: createBodyState(),
         wounds: [],
         shoutText: "",
@@ -778,21 +825,21 @@ function spawnWave(clearAll = true) {
 
     for (let i = 0; i < cfg.veh; i++) {
       units.push({
-        id: unitIdCounter++, side: cfg.side, type: 'vehicle', factionKey: cfg.key, faction: fac,
+        id: unitIdCounter++, side: cfg.side, type: 'vehicle', role: 'ifv', factionKey: cfg.key, faction: fac,
         x: baseX - dir * (30 + Math.random() * 120),
         y: 140 + (i + 0.5) * ((WORLD_H - 280) / Math.max(1, cfg.veh)),
         hp: 460, maxHp: 460, alive: true, invulnerable: isSideGod, downed: false, moving: false, shootFlash: 0, bleeding: 0,
-        cooldown: Math.random() * 25, angle: dir === 1 ? 0 : Math.PI, retreating: false, wounds: []
+        cooldown: Math.random() * 25, angle: dir === 1 ? 0 : Math.PI, retreating: false, aiState: "Бронеподдержка", wounds: []
       });
     }
 
     for (let i = 0; i < cfg.art; i++) {
       units.push({
-        id: unitIdCounter++, side: cfg.side, type: 'artillery', factionKey: cfg.key, faction: fac,
+        id: unitIdCounter++, side: cfg.side, type: 'artillery', role: 'artillery', factionKey: cfg.key, faction: fac,
         x: cfg.side === 1 ? 85 + (i % 2) * 35 : WORLD_W - 85 - (i % 2) * 35,
         y: 130 + (i + 0.5) * ((WORLD_H - 260) / Math.max(1, cfg.art)),
         hp: 150, maxHp: 150, alive: true, invulnerable: isSideGod, downed: false, moving: false, shootFlash: 0, bleeding: 0,
-        cooldown: 60 + Math.random() * 90, angle: dir === 1 ? 0 : Math.PI, retreating: false, wounds: []
+        cooldown: 60 + Math.random() * 90, angle: dir === 1 ? 0 : Math.PI, retreating: false, aiState: "Артподготовка", wounds: []
       });
     }
   });
@@ -825,6 +872,7 @@ function killUnit(u, causeText) {
   u.hp = 0;
   u.alive = false;
   u.moving = false;
+  u.aiState = "Погиб";
   u.deathCause = causeText || "Смертельное ранение";
   if (u.trenchSlot) { u.trenchSlot.occupant = null; u.trenchSlot = null; }
   const sideColor = u.side === 1 ? '#3b82f6' : '#ef4444';
@@ -961,7 +1009,6 @@ function explodeAt(x, y, radius, maxDmg, big = false) {
   });
 }
 
-// --- ТАКТИЧЕСКИЕ ВЫЗОВЫ ПОДДЕРЖКИ ---
 function callAirstrike(targetSide) {
   const txBase = targetSide === 1 ? 580 : WORLD_W - 580;
   pushKillfeed(`✈️ Вызван авиаудар по позициям С${targetSide}!`, '#f97316');
@@ -980,14 +1027,8 @@ function launchDroneSwarm(attackerSide) {
   const startX = attackerSide === 1 ? 140 : WORLD_W - 140;
   for (let i = 0; i < 8; i++) {
     drones.push({
-      x: startX,
-      y: 120 + i * 140,
-      z: 36,
-      hp: 35,
-      maxHp: 35,
-      side: attackerSide,
-      angle: attackerSide === 1 ? 0 : Math.PI,
-      speed: 4.9 + Math.random() * 1.1
+      x: startX, y: 120 + i * 140, z: 36, hp: 35, maxHp: 35,
+      side: attackerSide, angle: attackerSide === 1 ? 0 : Math.PI, speed: 4.9 + Math.random() * 1.1
     });
   }
 }
@@ -996,10 +1037,8 @@ function deploySmokeScreen() {
   pushKillfeed(`💨 Поставлена дымовая завеса в центре поля боя`, '#38bdf8');
   for (let i = 0; i < 12; i++) {
     smokeClouds.push({
-      x: WORLD_W / 2 + (Math.random() - 0.5) * 240,
-      y: 120 + i * 95,
-      r: 85 + Math.random() * 45,
-      life: 900
+      x: WORLD_W / 2 + (Math.random() - 0.5) * 240, y: 120 + i * 95,
+      r: 85 + Math.random() * 45, life: 900
     });
   }
 }
@@ -1016,22 +1055,15 @@ document.getElementById('btn-drones-2').onclick = () => launchDroneSwarm(2);
 document.getElementById('btn-smoke').onclick = () => deploySmokeScreen();
 document.getElementById('btn-nuke').onclick = () => detonateTacticalCharge();
 
-// --- РУЧНОЕ УПРАВЛЕНИЕ БОЙЦОМ ОТ 1-ГО ЛИЦА ---
 function fireManualWeapon(u) {
   if (!u || !u.alive || u.cooldown > 0) return;
   u.cooldown = u.faction.rate * 0.75;
   u.shootFlash = 4;
   playShot('rifle');
   projectiles.push({
-    x: u.x + Math.cos(u.angle) * 12,
-    y: u.y + Math.sin(u.angle) * 12,
-    z: u.downed ? 4 : 11,
-    vx: Math.cos(u.angle) * 14,
-    vy: Math.sin(u.angle) * 14,
-    side: u.side,
-    kind: 'bullet',
-    dmg: 36,
-    life: 55
+    x: u.x + Math.cos(u.angle) * 12, y: u.y + Math.sin(u.angle) * 12, z: u.downed ? 4 : 11,
+    vx: Math.cos(u.angle) * 14, vy: Math.sin(u.angle) * 14,
+    side: u.side, kind: 'bullet', dmg: 36, life: 55
   });
 }
 
@@ -1041,11 +1073,17 @@ function throwManualGrenade(u) {
   triggerShout(u, 'attack');
   projectiles.push({
     x: u.x, y: u.y, z: 12,
-    tx: u.x + Math.cos(u.angle) * 210,
-    ty: u.y + Math.sin(u.angle) * 210,
-    startX: u.x, startY: u.y,
-    progress: 0, speed: 0.036, side: u.side, kind: 'grenade'
+    tx: u.x + Math.cos(u.angle) * 210, ty: u.y + Math.sin(u.angle) * 210,
+    startX: u.x, startY: u.y, progress: 0, speed: 0.036, side: u.side, kind: 'grenade'
   });
+}
+
+// Проверка: находится ли боец рядом с естественным укрытием (дерево или валун)
+function isNearNaturalCover(u) {
+  for (let pr of props3D) {
+    if (Math.hypot(pr.x - u.x, pr.y - u.y) < 26) return pr;
+  }
+  return null;
 }
 
 function updateSimulation() {
@@ -1092,6 +1130,7 @@ function updateSimulation() {
 
     // Ручное управление игроком
     if (manualControl && bodycamActive && bodycamUnit && bodycamUnit.id === u.id) {
+      u.aiState = "Ручное управление";
       if (u.cooldown > 0) u.cooldown--;
       if (u.grenadeCd > 0) u.grenadeCd--;
       const spd = u.downed ? 0.8 : 2.1;
@@ -1127,25 +1166,21 @@ function updateSimulation() {
     const enemies = u.side === 1 ? s2Alive : s1Alive;
     const allies = u.side === 1 ? s1Alive : s2Alive;
 
-    // --- 1. ПРОВЕРКА УГРОЗЫ ОТ ВРАЖЕСКИХ FPV-ДРОНОВ (УКЛОНЕНИЕ И ОГОНЬ В НЕБО) ---
+    // --- 1. УГРОЗА ОТ ВРАЖЕСКИХ FPV-ДРОНОВ ---
     let nearestThreatDrone = null;
     let minDroneDist = 250;
     for (let dr of drones) {
       if (dr.side !== u.side) {
         const d = Math.hypot(dr.x - u.x, dr.y - u.y);
-        if (d < minDroneDist) {
-          minDroneDist = d;
-          nearestThreatDrone = dr;
-        }
+        if (d < minDroneDist) { minDroneDist = d; nearestThreatDrone = dr; }
       }
     }
 
-    // Если дрон очень близко (< 195 пикс.) — пехотинец бросается врассыпную и кричит предупреждение!
     if (nearestThreatDrone && u.type === 'infantry' && minDroneDist < 195) {
+      u.aiState = "Уклоняется от FPV-дрона!";
       if (u.trenchSlot) { u.trenchSlot.occupant = null; u.trenchSlot = null; }
       if (u.shoutTimer <= 0 && Math.random() < 0.25) triggerShout(u, 'droneAlert');
 
-      // Бегство вбок от траектории дрона + отход назад
       const droneAng = Math.atan2(u.y - nearestThreatDrone.y, u.x - nearestThreatDrone.x);
       const evadeAng = droneAng + (u.evadeDir || 1) * (Math.PI * 0.42);
       const fleeSpd = u.downed ? 0.55 : 1.95;
@@ -1153,7 +1188,6 @@ function updateSimulation() {
       u.y = Math.max(40, Math.min(WORLD_H - 40, u.y + Math.sin(evadeAng) * fleeSpd));
       u.moving = true;
 
-      // При этом на бегу отстреливается в сторону дрона!
       const aimDroneAng = Math.atan2(nearestThreatDrone.y - u.y, nearestThreatDrone.x - u.x);
       u.angle = aimDroneAng;
       u.cooldown--;
@@ -1163,23 +1197,17 @@ function updateSimulation() {
         playShot('rifle');
         const shotAng = aimDroneAng + (Math.random() - 0.5) * 0.22;
         projectiles.push({
-          x: u.x + Math.cos(aimDroneAng) * 10,
-          y: u.y + Math.sin(aimDroneAng) * 10,
-          z: 14,
+          x: u.x + Math.cos(aimDroneAng) * 10, y: u.y + Math.sin(aimDroneAng) * 10, z: 14,
           vz: (nearestThreatDrone.z - 14) / Math.max(4, minDroneDist / 13),
-          vx: Math.cos(shotAng) * 13,
-          vy: Math.sin(shotAng) * 13,
-          side: u.side,
-          kind: 'bullet',
-          antiAir: true,
-          dmg: 22,
-          life: 32
+          vx: Math.cos(shotAng) * 13, vy: Math.sin(shotAng) * 13,
+          side: u.side, kind: 'bullet', antiAir: true, dmg: 22, life: 32
         });
       }
       continue;
     }
 
     if (u.retreating && u.type === 'infantry') {
+      u.aiState = "Отступает";
       if (u.trenchSlot) { u.trenchSlot.occupant = null; u.trenchSlot = null; }
       const retreatX = u.side === 1 ? 30 : WORLD_W - 30;
       u.angle = (retreatX - u.x) > 0 ? 0 : Math.PI;
@@ -1189,8 +1217,9 @@ function updateSimulation() {
       continue;
     }
 
+    // --- 2. ИИ САНИТАРА ---
     if (u.isMedic && !u.downed) {
-      let woundedAlly = null, bestDist = 450;
+      let woundedAlly = null, bestDist = 480;
       for (let a of allies) {
         if (a !== u && a.type === 'infantry' && a.alive &&
             (a.bleeding > 0 || a.downed || a.hp < a.maxHp * 0.7) && a.body.head !== 'severed') {
@@ -1199,24 +1228,28 @@ function updateSimulation() {
         }
       }
       if (woundedAlly) {
+        u.aiState = `Спасает раненого #${woundedAlly.id}`;
         const ang = Math.atan2(woundedAlly.y - u.y, woundedAlly.x - u.x);
         u.angle = ang;
         if (bestDist > 18) {
-          u.x += Math.cos(ang) * 1.48; u.y += Math.sin(ang) * 1.48; u.moving = true;
+          u.x += Math.cos(ang) * 1.55; u.y += Math.sin(ang) * 1.55; u.moving = true;
         } else {
           woundedAlly.bleeding = 0; woundedAlly.bandaged = true;
-          woundedAlly.hp = Math.min(woundedAlly.maxHp, woundedAlly.hp + 35);
+          woundedAlly.hp = Math.min(woundedAlly.maxHp, woundedAlly.hp + 40);
           if (woundedAlly.body.lLeg === 'ok' && woundedAlly.body.rLeg === 'ok') woundedAlly.downed = false;
           woundedAlly.wounds.push("Жгут и перевязка (санитар)");
           triggerShout(u, 'medic');
           particles.push({ x: woundedAlly.x, y: woundedAlly.y, z: 18, vx: 0, vy: 0, vz: 0.7, r: 8, color: '#22c55e', life: 30 });
         }
         continue;
+      } else {
+        u.aiState = "Ищет раненых в тылу";
       }
     }
 
-    // Если в радиусе 250 пикс. есть вражеский дрон (для БМП или пехоты в окопе) — приоритетный огонь по дрону!
+    // --- 3. ПВО-ОГОНЬ ПО ДРОНАМ ---
     if (nearestThreatDrone && (u.type === 'vehicle' || (u.type === 'infantry' && !u.isMedic))) {
+      u.aiState = "Ведёт огонь по FPV-дрону";
       const aimAng = Math.atan2(nearestThreatDrone.y - u.y, nearestThreatDrone.x - u.x);
       u.angle = aimAng;
       u.cooldown--;
@@ -1227,40 +1260,46 @@ function updateSimulation() {
         const spd = u.type === 'vehicle' ? 15 : 13;
         playShot(u.type === 'vehicle' ? 'autocannon' : 'rifle');
         projectiles.push({
-          x: u.x + Math.cos(aimAng) * 14,
-          y: u.y + Math.sin(aimAng) * 14,
-          z: 14,
+          x: u.x + Math.cos(aimAng) * 14, y: u.y + Math.sin(aimAng) * 14, z: 14,
           vz: (nearestThreatDrone.z - 14) / Math.max(4, minDroneDist / spd),
-          vx: Math.cos(shotAng) * spd,
-          vy: Math.sin(shotAng) * spd,
-          side: u.side,
-          kind: u.type === 'vehicle' ? 'cannon' : 'bullet',
-          antiAir: true,
-          dmg: u.type === 'vehicle' ? 40 : 22,
-          life: 35
+          vx: Math.cos(shotAng) * spd, vy: Math.sin(shotAng) * spd,
+          side: u.side, kind: u.type === 'vehicle' ? 'cannon' : 'bullet',
+          antiAir: true, dmg: u.type === 'vehicle' ? 40 : 22, life: 35
         });
       }
       continue;
     }
 
-    if (enemies.length === 0) continue;
+    if (enemies.length === 0) { u.aiState = "Удерживает позицию"; continue; }
 
-    let target = null, minDist = Infinity;
+    // --- 4. УМНЫЙ ВЫБОР ПРИОРИТЕТНОЙ ЦЕЛИ ПО РОЛИ ---
+    let target = null, bestScore = Infinity;
     for (let e of enemies) {
       const d = Math.hypot(e.x - u.x, e.y - u.y);
-      if (d < minDist) { minDist = d; target = e; }
+      let weight = 1.0;
+      if (u.role === 'at' && (e.type === 'vehicle' || e.type === 'artillery')) weight = 0.28; // Гранатомётчики охотятся на технику
+      else if (u.role === 'sniper' && (e.isFlag || e.isMedic || e.role === 'at')) weight = 0.45; // Снайперы выбивают офицеров/медиков/РПГ
+      else if (u.type === 'vehicle' && e.type === 'vehicle') weight = 0.55;
+      const score = d * weight;
+      if (score < bestScore) { bestScore = score; target = e; }
     }
     if (!target) continue;
 
+    const minDist = Math.hypot(target.x - u.x, target.y - u.y);
     const ang = Math.atan2(target.y - u.y, target.x - u.x);
     u.angle = ang;
 
+    // --- 5. ТАКТИЧЕСКОЕ ПЕРЕМЕЩЕНИЕ: ПЕРЕБЕЖКИ, УКРЫТИЯ И ФЛАНГОВЫЙ ОБХОД ---
     if (u.type === 'infantry') {
-      if (!u.trenchSlot && !u.downed && trenches.length > 0) {
+      u.boundTimer = (u.boundTimer + 1) % 130;
+      const isBounding = u.boundTimer < 78; // 60% времени — рывок, 40% — остановка для прицельного огня
+
+      // Поиск окопа
+      if (!u.trenchSlot && !u.downed && u.role !== 'flanker' && trenches.length > 0) {
         for (let tr of trenches) {
           if (tr.side === u.side) {
             for (let sl of tr.slots) {
-              if (!sl.occupant && Math.hypot(sl.x - u.x, sl.y - u.y) < 320) {
+              if (!sl.occupant && Math.hypot(sl.x - u.x, sl.y - u.y) < 310) {
                 sl.occupant = u; u.trenchSlot = sl; break;
               }
             }
@@ -1268,32 +1307,83 @@ function updateSimulation() {
           if (u.trenchSlot) break;
         }
       }
+
       if (u.trenchSlot) {
+        u.aiState = "Обороняет траншею";
         const td = Math.hypot(u.trenchSlot.x - u.x, u.trenchSlot.y - u.y);
         if (td > 4) {
           const tang = Math.atan2(u.trenchSlot.y - u.y, u.trenchSlot.x - u.x);
           u.x += Math.cos(tang) * 1.25; u.y += Math.sin(tang) * 1.25; u.moving = true;
         }
-      } else if (minDist > 165) {
-        const spd = u.downed ? 0.35 : 1.15;
-        u.x += Math.cos(ang) * spd; u.y += Math.sin(ang) * spd; u.moving = true;
+      } else if (u.role === 'sniper' && minDist < 420) {
+        u.aiState = "Снайперская позиция";
+      } else if (u.role === 'flanker' && minDist > 210) {
+        // Фланговый обход по краю карты!
+        u.aiState = "Обходит с фланга";
+        if (Math.random() < 0.004) triggerShout(u, 'flank');
+        const flankTargetY = u.flankSide === -1 ? 110 : WORLD_H - 110;
+        const moveAng = Math.atan2((target.y * 0.45 + flankTargetY * 0.55) - u.y, target.x - u.x);
+        const spd = u.downed ? 0.4 : 1.38;
+        u.x += Math.cos(moveAng) * spd;
+        u.y += Math.sin(moveAng) * spd;
+        u.moving = true;
+      } else if (minDist > 175) {
+        // Тактика перебежек от укрытия к укрытию
+        const cover = isNearNaturalCover(u);
+        if (cover && !isBounding && minDist < 460) {
+          u.aiState = "Ведёт огонь из-за укрытия";
+        } else if (isBounding || minDist > 420) {
+          u.aiState = u.role === 'at' ? "Сближается с техникой (РПГ)" : "Тактическая перебежка";
+          const spd = u.downed ? 0.35 : 1.24;
+          u.x += Math.cos(ang) * spd;
+          u.y += Math.sin(ang) * spd;
+          u.moving = true;
+        } else {
+          u.aiState = "Огневое подавление";
+        }
+      } else {
+        u.aiState = "Ближний бой";
       }
     } else if (u.type === 'vehicle' && minDist > 340) {
       u.x += Math.cos(ang) * 0.85; u.y += Math.sin(ang) * 0.85; u.moving = true;
     }
 
-    let rate = u.type === 'artillery' ? 190 : (u.type === 'vehicle' ? 14 : u.faction.rate);
+    // --- 6. СТРЕЛЬБА И ПРИМЕНЕНИЕ РПГ ---
+    let rate = u.type === 'artillery' ? 190 : (u.type === 'vehicle' ? 14 : (u.role === 'sniper' ? u.faction.rate * 1.85 : u.faction.rate));
     const fb = flagBearers[u.side];
     if (fb && Math.hypot(fb.x - u.x, fb.y - u.y) < 260) rate *= 0.78;
     if (u.downed) rate *= 1.45;
 
+    // Выстрел гранатомётчика (РПГ) по технике или скоплению врагов
+    if (u.type === 'infantry' && u.role === 'at' && !u.downed) {
+      u.rpgCd--;
+      if (u.rpgCd <= 0 && (target.type === 'vehicle' || target.type === 'artillery' || minDist < 420) && minDist < 620) {
+        u.rpgCd = 230 + Math.random() * 90;
+        u.shootFlash = 6;
+        playShot('rpg');
+        triggerShout(u, 'rpg');
+        projectiles.push({
+          x: u.x + Math.cos(ang) * 14,
+          y: u.y + Math.sin(ang) * 14,
+          z: 12,
+          vx: Math.cos(ang) * 11,
+          vy: Math.sin(ang) * 11,
+          side: u.side,
+          kind: 'rpg',
+          dmg: 165,
+          life: 62
+        });
+      }
+    }
+
     u.cooldown--;
-    const maxRange = u.type === 'artillery' ? 2300 : (u.type === 'vehicle' ? 780 : 540);
+    const maxRange = u.type === 'artillery' ? 2300 : (u.type === 'vehicle' ? 780 : (u.role === 'sniper' ? 760 : 540));
     if (u.cooldown <= 0 && minDist <= maxRange) {
       u.cooldown = rate + Math.random() * 8;
       u.shootFlash = 4;
       const inSmoke = smokeClouds.some(sc => Math.hypot(sc.x - u.x, sc.y - u.y) < sc.r || Math.hypot(sc.x - target.x, sc.y - target.y) < sc.r);
-      const spread = (1 - (u.faction.acc || 0.65)) * 0.28 + (u.downed ? 0.12 : 0) + (inSmoke ? 0.35 : 0);
+      const baseAcc = u.role === 'sniper' ? 0.92 : (u.faction.acc || 0.65);
+      const spread = (1 - baseAcc) * 0.28 + (u.downed ? 0.12 : 0) + (inSmoke ? 0.35 : 0);
       const shotAng = ang + (Math.random() - 0.5) * spread;
 
       if (u.type === 'artillery') {
@@ -1313,10 +1403,12 @@ function updateSimulation() {
         });
       } else {
         playShot('rifle');
+        const bulletDmg = u.role === 'sniper' ? (58 + Math.random() * 18) : (24 + Math.random() * 14);
         projectiles.push({
           x: u.x + Math.cos(ang)*10, y: u.y + Math.sin(ang)*10, z: u.downed ? 3 : 10,
-          vx: Math.cos(shotAng) * 12, vy: Math.sin(shotAng) * 12,
-          side: u.side, kind: 'bullet', dmg: 24 + Math.random() * 14, life: 48
+          vx: Math.cos(shotAng) * (u.role === 'sniper' ? 16 : 12),
+          vy: Math.sin(shotAng) * (u.role === 'sniper' ? 16 : 12),
+          side: u.side, kind: 'bullet', dmg: bulletDmg, life: u.role === 'sniper' ? 56 : 48
         });
       }
     }
@@ -1340,9 +1432,7 @@ function updateSimulation() {
     const dr = drones[i];
     const enemies = dr.side === 1 ? s2Alive : s1Alive;
     if (enemies.length === 0) { drones.splice(i, 1); continue; }
-    let target = enemies.find(e => e.type === 'vehicle' || e.type === 'artillery') || enemies[0];
-    // Ищем ближайшую цель к дрону среди приоритетных или пехоты
-    let bestD = Infinity;
+    let target = enemies[0], bestD = Infinity;
     for (let e of enemies) {
       const weight = (e.type === 'vehicle' || e.type === 'artillery') ? 0.55 : 1.0;
       const d = Math.hypot(e.x - dr.x, e.y - dr.y) * weight;
@@ -1365,7 +1455,7 @@ function updateSimulation() {
     if (smokeClouds[i].life <= 0) smokeClouds.splice(i, 1);
   }
 
-  // Пули и снаряды (включая попадания по FPV-дронам в воздухе!)
+  // Пули, реактивные гранаты РПГ и снаряды
   for (let i = projectiles.length - 1; i >= 0; i--) {
     const p = projectiles[i];
     if (p.kind === 'shell' || p.kind === 'grenade') {
@@ -1384,7 +1474,12 @@ function updateSimulation() {
       p.life--;
       let hit = false;
 
-      // 1. Проверка сбития вражеского FPV-дрона в воздухе!
+      // Дымовой след от реактивной гранаты РПГ
+      if (p.kind === 'rpg' && frameCounter % 2 === 0) {
+        particles.push({ x: p.x, y: p.y, z: p.z, vx: 0, vy: 0, vz: 0.3, r: 5, color: '#cbd5e1', life: 16 });
+      }
+
+      // Сбитие FPV-дрона в воздухе
       for (let di = drones.length - 1; di >= 0; di--) {
         const dr = drones[di];
         if (dr.side === p.side) continue;
@@ -1393,7 +1488,6 @@ function updateSimulation() {
           dr.hp -= p.dmg;
           particles.push({ x: dr.x, y: dr.y, z: dr.z, vx: (Math.random()-0.5)*2, vy: (Math.random()-0.5)*2, vz: 1, r: 5, color: '#facc15', life: 12 });
           if (dr.hp <= 0) {
-            // Дрон сбит в воздухе! Взрыв на высоте без урона пехоте на земле
             playExplosion(false);
             for (let k = 0; k < 12; k++) {
               particles.push({
@@ -1410,25 +1504,33 @@ function updateSimulation() {
         }
       }
 
-      // 2. Проверка попадания в мешки с песком (только для наземных выстрелов)
+      // Мешки с песком
       if (!hit && !p.antiAir) {
         for (let sb of sandbags) {
           if (sb.hp > 0 && Math.hypot(sb.x - p.x, sb.y - p.y) < 9) {
             sb.hp -= p.dmg;
             particles.push({ x: p.x, y: p.y, z: 8, vx: 0, vy: 0, vz: 0.8, r: 4, color: '#d6d3d1', life: 12 });
+            if (p.kind === 'rpg') explodeAt(p.x, p.y, 48, 120, false);
             hit = true;
             break;
           }
         }
       }
 
-      // 3. Проверка попадания по наземным юнитам (если пуля не ушла вверх по зенитной траектории)
+      // Попадание по юнитам
       if (!hit && !p.antiAir) {
         for (let u of units) {
           if (!u.alive || u.side === p.side) continue;
           const hitR = u.type === 'vehicle' ? 20 : 10;
           if (Math.hypot(u.x - p.x, u.y - p.y) <= hitR) {
-            if (u.trenchSlot && Math.random() < 0.48 && p.kind === 'bullet') { hit = true; break; }
+            if (p.kind === 'rpg') {
+              explodeAt(p.x, p.y, 52, 165, false);
+              hit = true;
+              break;
+            }
+            // Бонус укрытия за деревом/камнем или в окопе
+            const behindCover = isNearNaturalCover(u);
+            if ((u.trenchSlot || behindCover) && Math.random() < 0.48 && p.kind === 'bullet') { hit = true; break; }
             applyAnatomyDamage(u, p.dmg, p.kind === 'cannon');
             hit = true;
             break;
@@ -1640,9 +1742,12 @@ function renderBattle() {
       ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(0, -17*sc, 3*sc, 0, Math.PI*2); ctx.fill();
     }
 
+    // Оружие в зависимости от роли (РПГ толще, у снайпера длиннее)
     if (u.alive && !u.isMedic) {
-      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2.2 * sc;
-      ctx.beginPath(); ctx.moveTo(0, -12*sc); ctx.lineTo(Math.cos(u.angle)*12*sc, -12*sc + Math.sin(u.angle)*6*sc); ctx.stroke();
+      ctx.strokeStyle = u.role === 'at' ? '#365314' : '#0f172a';
+      ctx.lineWidth = (u.role === 'at' ? 3.4 : 2.2) * sc;
+      const gunLen = u.role === 'sniper' ? 16 : (u.role === 'at' ? 14 : 12);
+      ctx.beginPath(); ctx.moveTo(0, -12*sc); ctx.lineTo(Math.cos(u.angle)*gunLen*sc, -12*sc + Math.sin(u.angle)*6*sc); ctx.stroke();
     }
     ctx.restore();
 
@@ -1664,7 +1769,6 @@ function renderBattle() {
     }
   }
 
-  // FPV-дроны + тень на земле + полоска HP дрона
   for (let dr of drones) {
     const pGround = worldToScreen(dr.x, dr.y, 0);
     const pAir = worldToScreen(dr.x, dr.y, dr.z);
@@ -1673,16 +1777,15 @@ function renderBattle() {
 
     ctx.fillStyle = '#facc15';
     ctx.beginPath(); ctx.arc(pAir.x, pAir.y, 4.2 * pAir.scale, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#ef4444';
-    ctx.lineWidth = 1.4 * pAir.scale;
+    ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 1.4 * pAir.scale;
     ctx.beginPath(); ctx.arc(pAir.x, pAir.y, 6.5 * pAir.scale, 0, Math.PI * 2); ctx.stroke();
   }
 
   for (let pr of projectiles) {
     const p = worldToScreen(pr.x, pr.y, pr.z);
-    if (pr.kind === 'bullet' || pr.kind === 'cannon') {
-      ctx.strokeStyle = pr.antiAir ? '#38bdf8' : (pr.kind === 'cannon' ? '#fb923c' : '#fde047');
-      ctx.lineWidth = (pr.kind === 'cannon' ? 2.6 : 1.6) * p.scale;
+    if (pr.kind === 'bullet' || pr.kind === 'cannon' || pr.kind === 'rpg') {
+      ctx.strokeStyle = pr.kind === 'rpg' ? '#f97316' : (pr.antiAir ? '#38bdf8' : (pr.kind === 'cannon' ? '#fb923c' : '#fde047'));
+      ctx.lineWidth = (pr.kind === 'rpg' ? 3.2 : (pr.kind === 'cannon' ? 2.6 : 1.6)) * p.scale;
       ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - pr.vx * 1.4 * p.scale, p.y - pr.vy * 1.4 * p.scale); ctx.stroke();
     } else {
       ctx.fillStyle = pr.kind === 'shell' ? '#0f172a' : '#365314';
@@ -2067,14 +2170,14 @@ function openBodycamView(unit, liveMode = false) {
     }
 
     for (let pr of snap.projectiles) {
-      if (pr.kind === 'bullet' || pr.kind === 'cannon') {
+      if (pr.kind === 'bullet' || pr.kind === 'cannon' || pr.kind === 'rpg') {
         const pHead = project3DPoint(pr.x, pr.y, pr.z);
         const pTail = project3DPoint(pr.x - pr.vx * 2.2, pr.y - pr.vy * 2.2, pr.z);
         if (pHead && pTail && pHead.depth < 1450) {
           polyList.push({
             depth: pHead.depth, isLine: true, p1: pHead, p2: pTail,
-            color: pr.kind === 'cannon' ? '#fb923c' : '#fef08a',
-            width: Math.max(1.5, (pr.kind === 'cannon' ? 4 : 2.2) * (500 / pHead.depth))
+            color: pr.kind === 'rpg' ? '#f97316' : (pr.kind === 'cannon' ? '#fb923c' : '#fef08a'),
+            width: Math.max(1.5, (pr.kind === 'rpg' ? 5 : (pr.kind === 'cannon' ? 4 : 2.2)) * (500 / pHead.depth))
           });
         }
       } else {
@@ -2235,13 +2338,22 @@ function drawBodyDiagram(u) {
   drawLimb(b.rLeg, 40, 102, 12, 54);
 }
 
+const ROLE_NAMES = {
+  flag: 'Знаменосец',
+  medic: 'Санитар',
+  at: 'Гранатомётчик (РПГ)',
+  sniper: 'Снайпер',
+  flanker: 'Штурмовик-фланговик',
+  rifleman: 'Стрелок'
+};
+
 function updateInspector() {
   const box = document.getElementById('inspector');
   if (!selectedUnit) { box.style.display = 'none'; return; }
   box.style.display = 'block';
   const u = selectedUnit;
   const genderLabel = u.type === 'infantry' ? (u.gender === 'f' ? ' (Ж)' : ' (М)') : '';
-  const roleName = u.isFlag ? 'Знаменосец' : (u.isMedic ? (u.gender === 'f' ? 'Санинструктор' : 'Санитар') : (u.type === 'vehicle' ? 'Бронетехника' : (u.type === 'artillery' ? 'Гаубица' : (u.gender === 'f' ? 'Женщина-боец' : 'Пехотинец'))));
+  const roleName = u.type === 'vehicle' ? 'Бронетехника' : (u.type === 'artillery' ? 'Гаубица' : (ROLE_NAMES[u.role] || 'Пехотинец'));
   document.getElementById('inspector-title').textContent = `${roleName}${genderLabel} #${u.id}${u.invulnerable ? ' ★' : ''}`;
 
   let statusText = !u.alive ? '<span style="color:#ef4444">Погиб(ла)</span>' :
@@ -2258,6 +2370,7 @@ function updateInspector() {
     <div>Фракция: <strong>${u.faction.name}</strong></div>
     <div>Статус: ${statusText}</div>
     <div>Здоровье: <strong>${u.invulnerable ? '∞' : Math.ceil(u.hp)} / ${u.maxHp}</strong></div>
+    <div><span class="ai-badge">🧠 ИИ: ${u.aiState || 'В бою'}</span></div>
     ${woundsHtml}
   `;
 
@@ -2327,11 +2440,19 @@ document.getElementById('btn-start').onclick = () => spawnWave(true);
 document.getElementById('btn-reinforce').onclick = () => spawnWave(false);
 document.getElementById('btn-pause').onclick = (e) => { paused = !paused; e.target.textContent = paused ? 'Продолжить' : 'Пауза'; };
 document.getElementById('btn-view').onclick = (e) => { is3D = !is3D; e.target.textContent = is3D ? 'Вид: 3D' : 'Вид: 2D'; };
+document.getElementById('btn-slowmo').onclick = (e) => {
+  slowMo = !slowMo;
+  e.target.textContent = slowMo ? '⏱ Slow-Mo: ВКЛ (0.3x)' : '⏱ Slow-Mo: ВЫКЛ';
+};
 document.getElementById('btn-sound').onclick = (e) => { soundEnabled = !soundEnabled; e.target.textContent = soundEnabled ? 'Звук: ВКЛ' : 'Звук: ВЫКЛ'; };
 document.getElementById('btn-shouts').onclick = (e) => { shoutsEnabled = !shoutsEnabled; e.target.textContent = shoutsEnabled ? 'Крики: ВКЛ' : 'Крики: ВЫКЛ'; };
 
+let simTick = 0;
 function loop() {
-  updateSimulation();
+  simTick++;
+  if (!slowMo || simTick % 3 === 0) {
+    updateSimulation();
+  }
   renderBattle();
   requestAnimationFrame(loop);
 }
