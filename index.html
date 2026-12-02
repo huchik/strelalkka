@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<title>Тактический Симулятор Сражений v12.0 — Брызги крови и Дисциплина</title>
+<title>Тактический Симулятор Сражений v13.0 — 60 FPS 3D & Счётчик убийств</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
   body {
@@ -103,7 +103,6 @@
   .s1-text { color: #60a5fa; }
   .s2-text { color: #f87171; }
 
-  /* Лента убийств */
   #killfeed {
     position: absolute;
     top: 12px;
@@ -123,11 +122,8 @@
     font-size: 11px;
     font-family: 'Consolas', monospace;
     color: #e2e8f0;
-    animation: fadeInKf 0.2s ease-out;
   }
-  @keyframes fadeInKf { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: translateX(0); } }
 
-  /* Мини-радар */
   #minimap {
     position: absolute;
     bottom: 14px;
@@ -141,7 +137,6 @@
     pointer-events: none;
   }
 
-  /* Инспектор */
   #inspector {
     position: absolute;
     bottom: 14px;
@@ -153,7 +148,6 @@
     padding: 12px;
     display: none;
     box-shadow: 0 10px 25px rgba(0,0,0,0.65);
-    backdrop-filter: blur(6px);
     z-index: 20;
   }
   #inspector-header {
@@ -178,6 +172,17 @@
     border-radius: 4px;
     font-size: 11px;
     font-weight: 600;
+    margin-top: 3px;
+  }
+  .kills-badge {
+    display: inline-block;
+    background: rgba(234, 179, 8, 0.2);
+    border: 1px solid #facc15;
+    color: #fef08a;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 700;
     margin-top: 3px;
   }
   .meme-box {
@@ -222,19 +227,18 @@
     display: none;
   }
 
-  /* Модальное окно «Мемы боя» */
-  #meme-modal {
+  /* Модальные окна */
+  .modal-backdrop {
     position: absolute;
     inset: 0;
     background: rgba(7, 10, 16, 0.85);
-    backdrop-filter: blur(5px);
     display: none;
     align-items: center;
     justify-content: center;
     z-index: 40;
     padding: 20px;
   }
-  .meme-window {
+  .modal-window {
     background: #161b26;
     border: 1px solid #475569;
     border-radius: 12px;
@@ -245,15 +249,14 @@
     flex-direction: column;
     box-shadow: 0 20px 50px rgba(0,0,0,0.8);
   }
-  .meme-win-header {
+  .modal-header {
     padding: 14px 18px;
     border-bottom: 1px solid #2d3748;
     display: flex;
     justify-content: space-between;
     align-items: center;
   }
-  .meme-win-header h3 { font-size: 17px; color: #f8fafc; }
-  #meme-list {
+  .modal-body {
     padding: 14px 18px;
     overflow-y: auto;
     display: flex;
@@ -273,12 +276,7 @@
   .meme-card.viral { border-left: 4px solid #ec4899; }
   .meme-card.mid { border-left: 4px solid #f59e0b; }
   .meme-card.flop { border-left: 4px solid #64748b; opacity: 0.82; }
-  .meme-quote {
-    font-size: 14px;
-    font-weight: 700;
-    color: #fef08a;
-    margin: 3px 0;
-  }
+  .meme-quote { font-size: 14px; font-weight: 700; color: #fef08a; margin: 3px 0; }
   .meme-meta { font-size: 11px; color: #94a3b8; }
 
   /* Оверлей 3D Bodycam */
@@ -301,7 +299,7 @@
     pointer-events: none;
   }
   .rec-badge {
-    background: rgba(10, 14, 20, 0.8);
+    background: rgba(10, 14, 20, 0.82);
     border: 1px solid rgba(239, 68, 68, 0.7);
     color: #f8fafc;
     padding: 8px 14px;
@@ -320,11 +318,27 @@
     left: 20px;
     font-family: 'Consolas', monospace;
     font-size: 12px;
-    color: rgba(248, 250, 252, 0.85);
-    background: rgba(10, 14, 20, 0.6);
-    padding: 6px 10px;
+    color: rgba(248, 250, 252, 0.9);
+    background: rgba(10, 14, 20, 0.65);
+    padding: 7px 11px;
     border-radius: 4px;
     line-height: 1.5;
+    pointer-events: none;
+  }
+  #kill-banner {
+    position: absolute;
+    top: 26%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(220, 38, 38, 0.88);
+    border: 1px solid #facc15;
+    color: #fef08a;
+    padding: 6px 16px;
+    border-radius: 6px;
+    font-family: 'Consolas', monospace;
+    font-weight: 800;
+    font-size: 15px;
+    display: none;
     pointer-events: none;
   }
   #killcam-subtitle {
@@ -389,8 +403,8 @@
   <label style="display:flex;align-items:center;gap:3px;cursor:pointer;">
     <input type="checkbox" id="chk-retreat" checked> Бегство
   </label>
-  <label style="display:flex;align-items:center;gap:3px;cursor:pointer;" title="Паникёры достают союзников, и те могут их расстрелять">
-    <input type="checkbox" id="chk-discipline" checked> Самосуд в отряде
+  <label style="display:flex;align-items:center;gap:3px;cursor:pointer;">
+    <input type="checkbox" id="chk-discipline" checked> Самосуд
   </label>
 
   <button id="btn-view" class="btn-amber">Вид: 3D</button>
@@ -398,6 +412,7 @@
   <button id="btn-slowmo" class="btn-cyan">⏱ Slow-Mo: ВЫКЛ</button>
   <button id="btn-sound" class="btn-purple">Звук: ВКЛ</button>
   <button id="btn-shouts" class="btn-purple">Крики: ВКЛ</button>
+  <button id="btn-top-kills" class="btn-amber">🏆 Топ убийц</button>
   <button id="btn-memes-board" class="btn-pink">🔥 Мемы боя (0)</button>
   <button id="btn-start" class="btn-green">В БОЙ</button>
   <button id="btn-reinforce" class="btn-amber">+ Резерв</button>
@@ -441,19 +456,33 @@
     <button id="btn-killcam" class="btn-red">📼 Запись момента гибели (3D Bodycam)</button>
   </div>
 
-  <div id="meme-modal">
-    <div class="meme-window">
-      <div class="meme-win-header">
+  <!-- МОДАЛЬНОЕ ОКНО: МЕМЫ БОЯ -->
+  <div id="meme-modal" class="modal-backdrop">
+    <div class="modal-window">
+      <div class="modal-header">
         <h3>🔥 Хроника предсмертных фраз — кто стал мемом?</h3>
         <button id="btn-close-memes" class="btn-dark">✕ Закрыть</button>
       </div>
-      <div id="meme-list"></div>
+      <div id="meme-list" class="modal-body"></div>
     </div>
   </div>
 
+  <!-- МОДАЛЬНОЕ ОКНО: ТОП БОЙЦОВ ПО УБИЙСТВАМ -->
+  <div id="top-kills-modal" class="modal-backdrop">
+    <div class="modal-window">
+      <div class="modal-header">
+        <h3>🏆 Таблица лучших бойцов по количеству убийств</h3>
+        <button id="btn-close-top-kills" class="btn-dark">✕ Закрыть</button>
+      </div>
+      <div id="top-kills-list" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- 3D BODYCAM -->
   <div id="killcam-overlay">
     <canvas id="killcamCanvas"></canvas>
     <div id="crosshair"></div>
+    <div id="kill-banner">+1 УБИЙСТВО!</div>
     <div id="killcam-hud">
       <div class="rec-badge" id="killcam-title"><span class="rec-dot">●</span> AXON BODY 3 — CAM #1</div>
       <div class="killcam-controls">
@@ -463,7 +492,7 @@
         <button id="btn-close-killcam" class="btn-dark">✕ Вернуться к обзору</button>
       </div>
     </div>
-    <div id="killcam-telemetry">BPM: 142 | BAT: 87%</div>
+    <div id="killcam-telemetry">BPM: 142 | KILLS: 0 | FPS: 60</div>
     <div id="killcam-subtitle">Прямая трансляция с нашлемной камеры</div>
   </div>
 </div>
@@ -644,6 +673,14 @@ function playShot(type) {
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
     osc.connect(gain); gain.connect(audioCtx.destination);
     osc.start(now); osc.stop(now + 0.09);
+  } else if (type === 'kill_ding') {
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, now);
+    osc.frequency.exponentialRampToValueAtTime(1320, now + 0.12);
+    gain.gain.setValueAtTime(0.09, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(now); osc.stop(now + 0.12);
   } else {
     osc.type = 'triangle';
     osc.frequency.setValueAtTime(340 + Math.random()*120, now);
@@ -749,7 +786,7 @@ let initialCounts = { 1: 1, 2: 1 };
 let frameCounter = 0;
 
 let worldHistory = [];
-const MAX_HISTORY = 115;
+const MAX_HISTORY = 85;
 
 let manualControl = false;
 const keysPressed = {};
@@ -772,13 +809,32 @@ function pushKillfeed(text, color = '#ef4444') {
   setTimeout(() => { if (div.parentNode) div.remove(); }, 5500);
 }
 
-// Добавление брызг крови на тело/униформу/каску бойца и его ближайших соседей
+function showBodycamKillPopup(killsCount, victimLabel) {
+  const banner = document.getElementById('kill-banner');
+  banner.textContent = `+1 УБИЙСТВО: ${victimLabel} (Всего: ${killsCount})`;
+  banner.style.display = 'block';
+  playShot('kill_ding');
+  clearTimeout(banner._t);
+  banner._t = setTimeout(() => { banner.style.display = 'none'; }, 1800);
+}
+
+function registerKillForAttacker(attackerId, victim) {
+  if (!attackerId) return;
+  const killer = units.find(x => x.id === attackerId);
+  if (!killer) return;
+  killer.kills = (killer.kills || 0) + 1;
+  if (bodycamActive && bodycamUnit && bodycamUnit.id === killer.id) {
+    const vName = victim.type === 'vehicle' ? 'БМП' : (victim.type === 'artillery' ? 'Гаубица' : `Боец #${victim.id}`);
+    showBodycamKillPopup(killer.kills, vName);
+  }
+}
+
 function splatterBloodOnUnit(u, count = 3) {
   if (!u || u.type !== 'infantry') return;
   if (!u.bloodStains) u.bloodStains = [];
   const zones = ['torso', 'head', 'lArm', 'rArm', 'lLeg', 'rLeg'];
   for (let i = 0; i < count; i++) {
-    if (u.bloodStains.length >= 26) u.bloodStains.shift();
+    if (u.bloodStains.length >= 22) u.bloodStains.shift();
     u.bloodStains.push({
       zone: zones[Math.floor(Math.random() * zones.length)],
       ox: (Math.random() - 0.5) * 6,
@@ -816,37 +872,33 @@ function setUnitInvulnerable(u, state) {
   }
 }
 
+// Быстрое создание компактного снимка без тормозящего JSON.parse
 function buildLiveSnapshot() {
   return {
     tick: frameCounter,
     units: units.map(u => ({
       id: u.id, side: u.side, type: u.type, gender: u.gender || 'm', era: u.faction.era,
-      role: u.role || 'rifleman',
       x: u.x, y: u.y, angle: u.angle,
       moving: u.moving || false,
       shootFlash: u.shootFlash || 0,
-      burning: u.burning || 0,
       alive: u.alive, downed: u.downed, isFlag: u.isFlag, isMedic: u.isMedic,
-      invulnerable: u.invulnerable || false,
-      hp: u.hp, maxHp: u.maxHp,
+      hp: u.hp, maxHp: u.maxHp, kills: u.kills || 0,
       bodyColor: u.faction.body, helmColor: u.faction.helm, stripe: u.faction.stripe,
       flagType: u.faction.flag,
-      bodyState: u.body ? { ...u.body } : null,
+      bodyState: u.body ? { head: u.body.head, lArm: u.body.lArm, rArm: u.body.rArm, lLeg: u.body.lLeg, rLeg: u.body.rLeg } : null,
       bloodCount: u.bloodStains ? u.bloodStains.length : 0,
-      shout: u.shoutTimer > 0 ? u.shoutText : null,
-      lastWords: u.lastWords || ""
+      shout: u.shoutTimer > 0 ? u.shoutText : null
     })),
     projectiles: projectiles.map(p => ({ x: p.x, y: p.y, z: p.z || 10, vx: p.vx || 0, vy: p.vy || 0, kind: p.kind })),
     drones: drones.map(d => ({ x: d.x, y: d.y, z: d.z, angle: d.angle })),
-    particles: particles.map(pt => ({ x: pt.x, y: pt.y, z: pt.z, r: pt.r, color: pt.color })),
-    decals: decals.slice(-160).map(d => ({ x: d.x, y: d.y, r: d.r, isCrater: !!d.isCrater })),
-    severed: severedParts.slice(-80).map(s => ({ x: s.x, y: s.y, z: s.z, partType: s.partType, color: s.color })),
+    particles: particles.slice(-120).map(pt => ({ x: pt.x, y: pt.y, z: pt.z, r: pt.r, color: pt.color })),
+    decals: decals.slice(-120).map(d => ({ x: d.x, y: d.y, r: d.r, isCrater: !!d.isCrater })),
     sandbags: sandbags.filter(sb => sb.hp > 0).map(sb => ({ x: sb.x, y: sb.y }))
   };
 }
 
 function recordWorldSnapshot() {
-  if (frameCounter % 2 !== 0) return;
+  if (frameCounter % 3 !== 0) return;
   worldHistory.push(buildLiveSnapshot());
   if (worldHistory.length > MAX_HISTORY) worldHistory.shift();
 }
@@ -902,7 +954,7 @@ function buildEnvironment() {
       });
     });
   }
-  for (let i = 0; i < 42; i++) {
+  for (let i = 0; i < 38; i++) {
     const px = 220 + Math.random() * (WORLD_W - 440);
     const py = 80 + Math.random() * (WORLD_H - 160);
     if (Math.abs(px - 720) < 48 || Math.abs(px - (WORLD_W - 720)) < 48) continue;
@@ -962,7 +1014,6 @@ function spawnWave(clearAll = true) {
       else if (i % 3 === 1) role = 'flanker';
 
       const gender = isMedic ? (Math.random() < 0.7 ? 'f' : 'm') : (Math.random() < 0.28 ? 'f' : 'm');
-      // Часть стрелков имеет склонность паниковать и доставать союзников
       const isPanicker = (!isFlag && !isMedic && role === 'rifleman' && i % 5 === 0);
 
       const u = {
@@ -988,6 +1039,8 @@ function spawnWave(clearAll = true) {
         y: 120 + Math.random() * (WORLD_H - 240),
         hp: fac.hp,
         maxHp: fac.hp,
+        kills: 0,
+        lastAttackerId: null,
         alive: true,
         invulnerable: isSideGod,
         downed: false,
@@ -1026,7 +1079,7 @@ function spawnWave(clearAll = true) {
         id: unitIdCounter++, side: cfg.side, type: 'vehicle', role: 'ifv', factionKey: cfg.key, faction: fac,
         x: baseX - dir * (30 + Math.random() * 120),
         y: 140 + (i + 0.5) * ((WORLD_H - 280) / Math.max(1, cfg.veh)),
-        hp: 460, maxHp: 460, alive: true, invulnerable: isSideGod, downed: false, moving: false, shootFlash: 0, bleeding: 0,
+        hp: 460, maxHp: 460, kills: 0, lastAttackerId: null, alive: true, invulnerable: isSideGod, downed: false, moving: false, shootFlash: 0, bleeding: 0,
         cooldown: Math.random() * 25, angle: dir === 1 ? 0 : Math.PI, retreating: false, aiState: "Бронеподдержка", wounds: []
       });
     }
@@ -1036,7 +1089,7 @@ function spawnWave(clearAll = true) {
         id: unitIdCounter++, side: cfg.side, type: 'artillery', role: 'artillery', factionKey: cfg.key, faction: fac,
         x: cfg.side === 1 ? 85 + (i % 2) * 35 : WORLD_W - 85 - (i % 2) * 35,
         y: 130 + (i + 0.5) * ((WORLD_H - 260) / Math.max(1, cfg.art)),
-        hp: 150, maxHp: 150, alive: true, invulnerable: isSideGod, downed: false, moving: false, shootFlash: 0, bleeding: 0,
+        hp: 150, maxHp: 150, kills: 0, lastAttackerId: null, alive: true, invulnerable: isSideGod, downed: false, moving: false, shootFlash: 0, bleeding: 0,
         cooldown: 60 + Math.random() * 90, angle: dir === 1 ? 0 : Math.PI, retreating: false, aiState: "Артподготовка", wounds: []
       });
     }
@@ -1049,7 +1102,7 @@ function spawnWave(clearAll = true) {
 }
 
 function addBloodDecal(x, y, r = 5, expanding = false) {
-  if (decals.length > 1050) decals.shift();
+  if (decals.length > 900) decals.shift();
   decals.push({
     x, y, r,
     maxR: expanding ? r + 6 + Math.random() * 6 : r,
@@ -1059,7 +1112,7 @@ function addBloodDecal(x, y, r = 5, expanding = false) {
 }
 
 function spawnSeveredPart(x, y, partType, color) {
-  if (severedParts.length > 480) severedParts.shift();
+  if (severedParts.length > 420) severedParts.shift();
   const ang = Math.random() * Math.PI * 2;
   const spd = 1.6 + Math.random() * 3.4;
   severedParts.push({
@@ -1104,7 +1157,7 @@ function evaluateMemeStatus(u, phrase, causeText) {
   };
 }
 
-function killUnit(u, causeText) {
+function killUnit(u, causeText, attackerId = null) {
   if (!u.alive || u.invulnerable) return;
   u.hp = 0;
   u.alive = false;
@@ -1116,11 +1169,13 @@ function killUnit(u, causeText) {
   u.deathCause = causeText || "Смертельное ранение";
   if (u.trenchSlot) { u.trenchSlot.occupant = null; u.trenchSlot = null; }
 
+  const finalKillerId = attackerId || u.lastAttackerId;
+  registerKillForAttacker(finalKillerId, u);
+
   const sideColor = u.side === 1 ? '#3b82f6' : '#ef4444';
   const label = u.type === 'vehicle' ? 'БМП' : (u.type === 'artillery' ? 'Гаубица' : `Боец #${u.id}`);
 
   if (u.type === 'infantry') {
-    // Растекающаяся лужа крови вокруг погибшего и брызги на ближайших солдат
     addBloodDecal(u.x, u.y, 4.5, true);
     splatterBloodOnUnit(u, 5);
     splatterNearbyUnits(u.x, u.y, 58, 4);
@@ -1139,13 +1194,13 @@ function killUnit(u, causeText) {
 
     pushKillfeed(`☠ Боец #${u.id}: «${lastPhrase}» [${memeInfo.tier === 'viral' ? '🔥 МЕМ!' : '💀'}]`, sideColor);
     recordWorldSnapshot();
-    u.deathReplayFrames = JSON.parse(JSON.stringify(worldHistory));
+    u.deathReplayFrames = worldHistory.slice();
   } else {
     pushKillfeed(`☠ ${label} (${u.faction.name.split(' ')[0]}): ${u.deathCause}`, sideColor);
   }
 }
 
-function applyAnatomyDamage(u, dmg, isExplosive = false, isFire = false, customCause = null) {
+function applyAnatomyDamage(u, dmg, isExplosive = false, isFire = false, customCause = null, attackerId = null) {
   if (u.invulnerable) {
     if (Math.random() < 0.35) {
       particles.push({
@@ -1157,17 +1212,19 @@ function applyAnatomyDamage(u, dmg, isExplosive = false, isFire = false, customC
     return;
   }
 
+  if (attackerId) u.lastAttackerId = attackerId;
+
   if (u.type !== 'infantry') {
     u.hp -= dmg;
     if (dmg > 45 && u.wounds.length < 6) u.wounds.push("Пробитие брони");
     if (u.hp <= 0) {
-      killUnit(u, customCause || "Уничтожение техники");
+      killUnit(u, customCause || "Уничтожение техники", attackerId);
       playExplosion(true);
-      for (let k = 0; k < 18; k++) {
+      for (let k = 0; k < 16; k++) {
         particles.push({
           x: u.x + (Math.random()-0.5)*28, y: u.y + (Math.random()-0.5)*28, z: 5 + Math.random()*18,
           vx: (Math.random()-0.5)*3.2, vy: (Math.random()-0.5)*3.2, vz: 1.2 + Math.random()*3.2,
-          r: 9 + Math.random()*14, color: k % 2 ? '#f97316' : '#1e293b', life: 55
+          r: 9 + Math.random()*14, color: k % 2 ? '#f97316' : '#1e293b', life: 50
         });
       }
     }
@@ -1183,12 +1240,11 @@ function applyAnatomyDamage(u, dmg, isExplosive = false, isFire = false, customC
     u.hp -= dmg;
     u.burning = 180;
     if (!u.wounds.includes("Ожоги от огнемёта")) u.wounds.push("Ожоги от огнемёта");
-    if (u.hp <= 0) killUnit(u, customCause || "Сгорел в окопе");
+    if (u.hp <= 0) killUnit(u, customCause || "Сгорел в окопе", attackerId);
     else if (Math.random() < 0.6) triggerShout(u, 'wounded');
     return;
   }
 
-  // Брызги крови на форму раненого и его соседей
   splatterBloodOnUnit(u, isExplosive ? 6 : 3);
   splatterNearbyUnits(u.x, u.y, 48, isExplosive ? 4 : 2);
 
@@ -1205,7 +1261,7 @@ function applyAnatomyDamage(u, dmg, isExplosive = false, isFire = false, customC
       if (!customCause) lastCause = "Попадание в голову";
       spawnSeveredPart(u.x, u.y, 'brain', '#f472b6');
       spawnSeveredPart(u.x, u.y, 'head', u.faction.helm);
-      for (let i = 0; i < 8; i++) addBloodDecal(u.x + (Math.random()-0.5)*28, u.y + (Math.random()-0.5)*28, 4 + Math.random()*5);
+      for (let i = 0; i < 6; i++) addBloodDecal(u.x + (Math.random()-0.5)*28, u.y + (Math.random()-0.5)*28, 4 + Math.random()*5);
     } else {
       u.body.head = 'damaged';
       u.wounds.push("Ранение головы");
@@ -1249,21 +1305,21 @@ function applyAnatomyDamage(u, dmg, isExplosive = false, isFire = false, customC
   addBloodDecal(u.x + (Math.random()-0.5)*10, u.y + (Math.random()-0.5)*10, 4 + Math.random()*4);
 
   if (u.hp <= 0) {
-    killUnit(u, lastCause);
+    killUnit(u, lastCause, attackerId);
   } else {
     if (u.hp < u.maxHp * 0.45) u.downed = true;
     if (Math.random() < 0.55) triggerShout(u, 'wounded');
   }
 }
 
-function explodeAt(x, y, radius, maxDmg, big = false) {
+function explodeAt(x, y, radius, maxDmg, big = false, attackerId = null) {
   playExplosion(big);
   decals.push({ x, y, r: radius * 0.85, isCrater: true, alpha: 0.88 });
   if (bodycamActive && bodycamUnit) {
     const dCam = Math.hypot(bodycamUnit.x - x, bodycamUnit.y - y);
     if (dCam < 440) camShockIntensity = Math.max(camShockIntensity, 1 - dCam / 440);
   }
-  const count = big ? 28 : 16;
+  const count = big ? 24 : 14;
   for (let i = 0; i < count; i++) {
     particles.push({
       x: x + (Math.random() - 0.5) * radius * 0.7,
@@ -1272,7 +1328,7 @@ function explodeAt(x, y, radius, maxDmg, big = false) {
       vx: (Math.random() - 0.5) * 3.2, vy: (Math.random() - 0.5) * 3.2, vz: 1.4 + Math.random() * 3.4,
       r: (big ? 14 : 8) + Math.random() * 14,
       color: i % 3 === 0 ? '#facc15' : (i % 3 === 1 ? '#f97316' : '#334155'),
-      life: (big ? 52 : 34) + Math.random() * 18
+      life: (big ? 48 : 30) + Math.random() * 16
     });
   }
   sandbags.forEach(sb => {
@@ -1283,7 +1339,7 @@ function explodeAt(x, y, radius, maxDmg, big = false) {
     const d = Math.hypot(u.x - x, u.y - y);
     if (d <= radius) {
       const dmg = maxDmg * (1 - d / (radius * 1.15));
-      applyAnatomyDamage(u, dmg, true, false);
+      applyAnatomyDamage(u, dmg, true, false, null, attackerId);
     }
   });
 }
@@ -1361,7 +1417,7 @@ function fireManualWeapon(u) {
   projectiles.push({
     x: u.x + Math.cos(u.angle) * 12, y: u.y + Math.sin(u.angle) * 12, z: u.downed ? 4 : 11,
     vx: Math.cos(u.angle) * 14, vy: Math.sin(u.angle) * 14,
-    side: u.side, kind: 'bullet', dmg: 36, life: 55
+    side: u.side, attackerId: u.id, kind: 'bullet', dmg: 42, life: 55
   });
 }
 
@@ -1373,7 +1429,7 @@ function throwManualGrenade(u) {
     x: u.x, y: u.y, z: 12,
     tx: u.x + Math.cos(u.angle) * 210, ty: u.y + Math.sin(u.angle) * 210,
     startX: u.x, startY: u.y,
-    progress: 0, speed: 0.036, side: u.side, kind: 'grenade'
+    progress: 0, speed: 0.036, side: u.side, attackerId: u.id, kind: 'grenade'
   });
 }
 
@@ -1411,20 +1467,17 @@ function updateSimulation() {
     if (cr.z > 0) cr.z = Math.max(0, cr.z - 1.4);
   }
 
-  // Плавное растекание луж крови вокруг погибших
   for (let d of decals) {
-    if (d.expanding && d.r < d.maxR) {
-      d.r += 0.035;
-    }
+    if (d.expanding && d.r < d.maxR) d.r += 0.035;
   }
 
-  if (frameCounter % 12 === 0) {
+  if (frameCounter % 14 === 0) {
     for (let u of units) {
-      if (!u.alive && u.type === 'vehicle' && Math.random() < 0.6) {
+      if (!u.alive && u.type === 'vehicle' && Math.random() < 0.5) {
         particles.push({
           x: u.x + (Math.random() - 0.5) * 14, y: u.y + (Math.random() - 0.5) * 14, z: 14,
           vx: (Math.random() - 0.5) * 0.4, vy: -0.3, vz: 0.9 + Math.random() * 0.7,
-          r: 10 + Math.random() * 8, color: '#1e293b', life: 45
+          r: 10 + Math.random() * 8, color: '#1e293b', life: 40
         });
       }
     }
@@ -1442,8 +1495,8 @@ function updateSimulation() {
     if (u.burning > 0) {
       u.burning--;
       u.hp -= 0.16;
-      if (frameCounter % 4 === 0) {
-        particles.push({ x: u.x, y: u.y, z: 14, vx: (Math.random()-0.5)*0.6, vy: -0.3, vz: 1.1, r: 6, color: '#f97316', life: 16 });
+      if (frameCounter % 5 === 0) {
+        particles.push({ x: u.x, y: u.y, z: 14, vx: (Math.random()-0.5)*0.6, vy: -0.3, vz: 1.1, r: 6, color: '#f97316', life: 15 });
       }
       if (u.hp <= 0) { killUnit(u, "Сгорел от огнемёта"); continue; }
     }
@@ -1487,7 +1540,6 @@ function updateSimulation() {
       triggerShout(u, u.retreating ? 'retreat' : (u.downed ? 'wounded' : 'attack'));
     }
 
-    // Кровотечение и прерывистый кровавый след при движении раненого
     if (u.bleeding > 0 && !u.bandaged && !u.invulnerable) {
       u.hp -= u.bleeding;
       if (Math.random() < 0.14) addBloodDecal(u.x + (Math.random()-0.5)*5, u.y + (Math.random()-0.5)*5, 2.2 + Math.random() * 2.5);
@@ -1497,7 +1549,7 @@ function updateSimulation() {
     const enemies = u.side === 1 ? s2Alive : s1Alive;
     const allies = u.side === 1 ? s1Alive : s2Alive;
 
-    // --- ПОЛЕВОЙ РАССТРЕЛ НАЗОЙЛИВОГО СОЮЗНИКА / ПАНИКЁРА ---
+    // Полевой расстрел паникёра
     if (u.type === 'infantry' && u.executeTarget) {
       const victim = u.executeTarget;
       if (!victim.alive || victim.invulnerable) {
@@ -1515,7 +1567,7 @@ function updateSimulation() {
           u.shootFlash = 5;
           playShot('rifle');
           triggerShout(u, 'execute');
-          applyAnatomyDamage(victim, 999, false, false, `Расстрелян союзником #${u.id} за паникёрство`);
+          applyAnatomyDamage(victim, 999, false, false, `Расстрелян союзником #${u.id} за паникёрство`, u.id);
           splatterBloodOnUnit(u, 6);
           u.executeTarget = null;
         }
@@ -1523,7 +1575,6 @@ function updateSimulation() {
       }
     }
 
-    // --- ПОВЕДЕНИЕ ПАНИКЁРА, КОТОРЫЙ ДОСТАЁТ СОЮЗНИКОВ ---
     if (disciplineEnabled && u.type === 'infantry' && u.isPanicker && !u.downed && !u.retreating) {
       if (!u.annoyTarget || !u.annoyTarget.alive || u.annoyTarget.isMedic) {
         const candidates = allies.filter(a => a !== u && a.type === 'infantry' && a.alive && !a.isMedic && !a.isPanicker);
@@ -1547,7 +1598,6 @@ function updateSimulation() {
         } else {
           u.annoyTimer++;
           if (u.shoutTimer <= 0) triggerShout(u, 'annoy');
-          // Через ~3.5 секунды назойливости союзник не выдерживает и расстреливает паникёра!
           if (u.annoyTimer >= 210) {
             targetAlly.executeTarget = u;
             u.annoyTarget = null;
@@ -1557,7 +1607,6 @@ function updateSimulation() {
       }
     }
 
-    // --- УГРОЗА ОТ ВРАЖЕСКИХ FPV-ДРОНОВ ---
     let nearestThreatDrone = null;
     let minDroneDist = 250;
     for (let dr of drones) {
@@ -1593,7 +1642,7 @@ function updateSimulation() {
           x: u.x + Math.cos(aimDroneAng) * 10, y: u.y + Math.sin(aimDroneAng) * 10, z: 14,
           vz: (nearestThreatDrone.z - 14) / Math.max(4, minDroneDist / 13),
           vx: Math.cos(shotAng) * 13, vy: Math.sin(shotAng) * 13,
-          side: u.side, kind: 'bullet', antiAir: true, dmg: 22, life: 32
+          side: u.side, attackerId: u.id, kind: 'bullet', antiAir: true, dmg: 22, life: 32
         });
       }
       continue;
@@ -1610,7 +1659,6 @@ function updateSimulation() {
       continue;
     }
 
-    // --- ИИ САНИТАРА ---
     if (u.isMedic && !u.downed && u.medkits > 0) {
       if (u.healTarget) {
         const wa = u.healTarget;
@@ -1678,7 +1726,7 @@ function updateSimulation() {
           x: u.x + Math.cos(aimAng) * 14, y: u.y + Math.sin(aimAng) * 14, z: 14,
           vz: (nearestThreatDrone.z - 14) / Math.max(4, minDroneDist / spd),
           vx: Math.cos(shotAng) * spd, vy: Math.sin(shotAng) * spd,
-          side: u.side, kind: u.type === 'vehicle' ? 'cannon' : 'bullet',
+          side: u.side, attackerId: u.id, kind: u.type === 'vehicle' ? 'cannon' : 'bullet',
           antiAir: true, dmg: u.type === 'vehicle' ? 40 : 22, life: 35
         });
       }
@@ -1782,7 +1830,7 @@ function updateSimulation() {
         projectiles.push({
           x: u.x + Math.cos(ang) * 14, y: u.y + Math.sin(ang) * 14, z: 12,
           vx: Math.cos(ang) * 11, vy: Math.sin(ang) * 11,
-          side: u.side, kind: 'rpg', dmg: 165, life: 62
+          side: u.side, attackerId: u.id, kind: 'rpg', dmg: 165, life: 62
         });
       }
     }
@@ -1803,14 +1851,14 @@ function updateSimulation() {
         projectiles.push({
           x: u.x, y: u.y, z: 10,
           tx: target.x + (Math.random() - 0.5) * 90, ty: target.y + (Math.random() - 0.5) * 90,
-          startX: u.x, startY: u.y, progress: 0, speed: 0.016, side: u.side, kind: 'shell'
+          startX: u.x, startY: u.y, progress: 0, speed: 0.016, side: u.side, attackerId: u.id, kind: 'shell'
         });
       } else if (u.type === 'vehicle') {
         playShot('autocannon');
         projectiles.push({
           x: u.x + Math.cos(ang)*22, y: u.y + Math.sin(ang)*22, z: 12,
           vx: Math.cos(shotAng) * 14, vy: Math.sin(shotAng) * 14,
-          side: u.side, kind: 'cannon', dmg: 44, life: 60
+          side: u.side, attackerId: u.id, kind: 'cannon', dmg: 44, life: 60
         });
       } else if (u.role === 'flame') {
         playShot('flame');
@@ -1818,7 +1866,7 @@ function updateSimulation() {
         projectiles.push({
           x: u.x + Math.cos(ang)*12, y: u.y + Math.sin(ang)*12, z: 10,
           vx: Math.cos(shotAng) * 7.5, vy: Math.sin(shotAng) * 7.5,
-          side: u.side, kind: 'flame', dmg: 16, life: 17
+          side: u.side, attackerId: u.id, kind: 'flame', dmg: 16, life: 17
         });
       } else {
         playShot('rifle');
@@ -1827,7 +1875,7 @@ function updateSimulation() {
           x: u.x + Math.cos(ang)*10, y: u.y + Math.sin(ang)*10, z: u.downed ? 3 : 10,
           vx: Math.cos(shotAng) * (u.role === 'sniper' ? 16 : 12),
           vy: Math.sin(shotAng) * (u.role === 'sniper' ? 16 : 12),
-          side: u.side, kind: 'bullet', dmg: bulletDmg, life: u.role === 'sniper' ? 56 : 48
+          side: u.side, attackerId: u.id, kind: 'bullet', dmg: bulletDmg, life: u.role === 'sniper' ? 56 : 48
         });
       }
     }
@@ -1840,7 +1888,7 @@ function updateSimulation() {
         projectiles.push({
           x: u.x, y: u.y, z: 10,
           tx: target.x + (Math.random()-0.5)*30, ty: target.y + (Math.random()-0.5)*30,
-          startX: u.x, startY: u.y, progress: 0, speed: 0.032, side: u.side, kind: 'grenade'
+          startX: u.x, startY: u.y, progress: 0, speed: 0.032, side: u.side, attackerId: u.id, kind: 'grenade'
         });
       }
     }
@@ -1881,7 +1929,7 @@ function updateSimulation() {
       p.y = p.startY + (p.ty - p.startY) * p.progress;
       p.z = Math.sin(p.progress * Math.PI) * (p.kind === 'shell' ? 190 : 55);
       if (p.progress >= 1) {
-        explodeAt(p.tx, p.ty, p.kind === 'shell' ? 75 : 46, p.kind === 'shell' ? 130 : 85, p.kind === 'shell');
+        explodeAt(p.tx, p.ty, p.kind === 'shell' ? 75 : 46, p.kind === 'shell' ? 130 : 85, p.kind === 'shell', p.attackerId);
         projectiles.splice(i, 1);
       }
     } else {
@@ -1927,7 +1975,7 @@ function updateSimulation() {
           if (sb.hp > 0 && Math.hypot(sb.x - p.x, sb.y - p.y) < 9) {
             sb.hp -= p.dmg;
             particles.push({ x: p.x, y: p.y, z: 8, vx: 0, vy: 0, vz: 0.8, r: 4, color: '#d6d3d1', life: 12 });
-            if (p.kind === 'rpg') explodeAt(p.x, p.y, 48, 120, false);
+            if (p.kind === 'rpg') explodeAt(p.x, p.y, 48, 120, false, p.attackerId);
             hit = true;
             break;
           }
@@ -1940,17 +1988,17 @@ function updateSimulation() {
           const hitR = u.type === 'vehicle' ? 20 : (p.kind === 'flame' ? 16 : 10);
           if (Math.hypot(u.x - p.x, u.y - p.y) <= hitR) {
             if (p.kind === 'rpg') {
-              explodeAt(p.x, p.y, 52, 165, false);
+              explodeAt(p.x, p.y, 52, 165, false, p.attackerId);
               hit = true;
               break;
             }
             if (p.kind === 'flame') {
-              applyAnatomyDamage(u, p.dmg, false, true);
+              applyAnatomyDamage(u, p.dmg, false, true, null, p.attackerId);
               continue;
             }
             const behindCover = isNearNaturalCover(u);
             if ((u.trenchSlot || behindCover) && Math.random() < 0.48 && p.kind === 'bullet') { hit = true; break; }
-            applyAnatomyDamage(u, p.dmg, p.kind === 'cannon', false);
+            applyAnatomyDamage(u, p.dmg, p.kind === 'cannon', false, null, p.attackerId);
             hit = true;
             break;
           }
@@ -2179,7 +2227,6 @@ function renderBattle() {
       ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(0, -17*sc, 3*sc, 0, Math.PI*2); ctx.fill();
     }
 
-    // Отрисовка динамических брызг крови прямо на форме и каске бойца!
     if (u.bloodStains && u.bloodStains.length > 0) {
       ctx.fillStyle = '#991b1b';
       for (let bs of u.bloodStains) {
@@ -2272,7 +2319,7 @@ function renderBattle() {
   updateInspector();
 }
 
-// --- ОКНО «МЕМЫ БОЯ» ---
+// --- МОДАЛЬНОЕ ОКНО: МЕМЫ БОЯ ---
 document.getElementById('btn-memes-board').onclick = () => {
   const modal = document.getElementById('meme-modal');
   const listEl = document.getElementById('meme-list');
@@ -2303,18 +2350,54 @@ document.getElementById('btn-memes-board').onclick = () => {
   }
   modal.style.display = 'flex';
 };
+document.getElementById('btn-close-memes').onclick = () => { document.getElementById('meme-modal').style.display = 'none'; };
 
-document.getElementById('btn-close-memes').onclick = () => {
-  document.getElementById('meme-modal').style.display = 'none';
+// --- МОДАЛЬНОЕ ОКНО: ТОП БОЙЦОВ ПО УБИЙСТВАМ ---
+document.getElementById('btn-top-kills').onclick = () => {
+  const modal = document.getElementById('top-kills-modal');
+  const listEl = document.getElementById('top-kills-list');
+  listEl.innerHTML = '';
+
+  const ranked = [...units].filter(u => (u.kills || 0) > 0).sort((a, b) => (b.kills || 0) - (a.kills || 0)).slice(0, 15);
+  if (ranked.length === 0) {
+    listEl.innerHTML = '<div style="color:#94a3b8;text-align:center;padding:24px;">Пока ни у кого нет подтверждённых убийств.</div>';
+  } else {
+    ranked.forEach((u, idx) => {
+      const roleName = u.type === 'vehicle' ? 'БМП' : (u.type === 'artillery' ? 'Гаубица' : (ROLE_NAMES[u.role] || 'Пехотинец'));
+      const card = document.createElement('div');
+      card.className = 'meme-card mid';
+      card.innerHTML = `
+        <div>
+          <div style="font-weight:700;font-size:14px;color:#fef08a;">#${idx + 1} — ${roleName} #${u.id} (${u.faction.name})</div>
+          <div class="meme-meta">Статус: ${u.alive ? 'В строю' : 'Погиб'} • Уничтожено врагов: <strong style="color:#4ade80;">${u.kills}</strong></div>
+        </div>
+        ${u.alive && u.type === 'infantry' ? '<button class="btn-green">🎥 Взять камеру</button>' : ''}
+      `;
+      const btn = card.querySelector('button');
+      if (btn) {
+        btn.onclick = () => {
+          modal.style.display = 'none';
+          selectedUnit = u;
+          openBodycamView(u, true);
+        };
+      }
+      listEl.appendChild(card);
+    });
+  }
+  modal.style.display = 'flex';
 };
+document.getElementById('btn-close-top-kills').onclick = () => { document.getElementById('top-kills-modal').style.display = 'none'; };
 
-// --- РЕАЛИСТИЧНАЯ 3D BODYCAM ---
+// --- ОПТИМИЗИРОВАННАЯ 60 FPS 3D BODYCAM ---
 let bodycamActive = false;
 let bodycamIsLive = false;
 let bodycamUnit = null;
 let bodycamAnimId = null;
 let camShockIntensity = 0;
 let mouseFireDown = false;
+let lastFpsTime = performance.now();
+let fpsFrames = 0;
+let currentBodycamFps = 60;
 
 const kCanvasEl = document.getElementById('killcamCanvas');
 kCanvasEl.addEventListener('mousedown', () => { if (manualControl) mouseFireDown = true; });
@@ -2331,15 +2414,6 @@ document.getElementById('btn-manual-control').onclick = (e) => {
   document.getElementById('crosshair').style.display = manualControl ? 'block' : 'none';
 };
 
-function shadeHex(hex, factor) {
-  if (!hex || hex[0] !== '#') return hex;
-  const num = parseInt(hex.slice(1), 16);
-  let r = Math.min(255, Math.max(0, Math.round(((num >> 16) & 255) * factor)));
-  let g = Math.min(255, Math.max(0, Math.round(((num >> 8) & 255) * factor)));
-  let b = Math.min(255, Math.max(0, Math.round((num & 255) * factor)));
-  return `rgb(${r},${g},${b})`;
-}
-
 function openBodycamView(unit, liveMode = false) {
   if (!unit) return;
   if (!liveMode && (!unit.deathReplayFrames || unit.deathReplayFrames.length === 0)) return;
@@ -2350,6 +2424,7 @@ function openBodycamView(unit, liveMode = false) {
   camShockIntensity = 0;
   manualControl = false;
   document.getElementById('crosshair').style.display = 'none';
+  document.getElementById('kill-banner').style.display = 'none';
   document.getElementById('btn-manual-control').style.display = liveMode ? 'inline-block' : 'none';
   document.getElementById('btn-manual-control').textContent = '🎮 Взять управление (WASD + ЛКМ)';
   document.getElementById('btn-manual-control').className = 'btn-green';
@@ -2364,7 +2439,7 @@ function openBodycamView(unit, liveMode = false) {
 
   const overlay = document.getElementById('killcam-overlay');
   overlay.style.display = 'block';
-  const kCtx = kCanvasEl.getContext('2d');
+  const kCtx = kCanvasEl.getContext('2d', { alpha: false });
   kCanvasEl.width = window.innerWidth;
   kCanvasEl.height = window.innerHeight;
 
@@ -2397,8 +2472,16 @@ function openBodycamView(unit, liveMode = false) {
 
   function renderBodycamFrame() {
     if (!bodycamActive) return;
-    const KW = kCanvasEl.width, KH = kCanvasEl.height;
 
+    fpsFrames++;
+    const nowPerf = performance.now();
+    if (nowPerf - lastFpsTime >= 500) {
+      currentBodycamFps = Math.round((fpsFrames * 1000) / (nowPerf - lastFpsTime));
+      fpsFrames = 0;
+      lastFpsTime = nowPerf;
+    }
+
+    const KW = kCanvasEl.width, KH = kCanvasEl.height;
     const snap = bodycamIsLive ? buildLiveSnapshot() : frames[Math.min(frameIdx, frames.length - 1)];
     const me = snap.units.find(u => u.id === bodycamUnit.id) || snap.units[0];
     if (!me) return;
@@ -2422,40 +2505,36 @@ function openBodycamView(unit, liveMode = false) {
       playCameraImpactSound();
     }
 
-    const nowTime = new Date().toTimeString().split(' ')[0];
     const bpm = !me.alive ? 0 : (me.downed ? 178 : (me.moving ? 148 : 112));
+    const liveKills = bodycamIsLive ? (bodycamUnit.kills || 0) : (me.kills || 0);
     document.getElementById('killcam-title').innerHTML = signalLost
       ? `<span style="color:#ef4444">■</span> AXON BODY 3 — CAM #${me.id} [NO SIGNAL]`
-      : `<span class="rec-dot">●</span> AXON BODY 3 — CAM #${me.id} | ${nowTime} ${manualControl ? '[MANUAL]' : (bodycamIsLive ? '[LIVE]' : '[REC]')}`;
+      : `<span class="rec-dot">●</span> AXON BODY 3 — CAM #${me.id} ${manualControl ? '[MANUAL]' : (bodycamIsLive ? '[LIVE]' : '[REC]')}`;
     document.getElementById('killcam-telemetry').innerHTML = `
-      UNIT: #${me.id} (${me.gender === 'f' ? 'F' : 'M'}) | HP: ${Math.max(0, Math.ceil(me.hp))}/${me.maxHp}<br>
-      BPM: ${bpm} | LENS: 140° WIDE | ${manualControl ? 'WASD — ХОДЬБА, ЛКМ — ОГОНЬ, G — ГРАНАТА' : 'OPTICS: 3D'}
+      UNIT: #${me.id} (${me.gender === 'f' ? 'F' : 'M'}) | HP: ${Math.max(0, Math.ceil(me.hp))}/${me.maxHp} | <strong style="color:#facc15;">УБИЙСТВ: ${liveKills}</strong><br>
+      BPM: ${bpm} | FPS: <strong style="color:#4ade80;">${currentBodycamFps}</strong> | ${manualControl ? 'WASD — ХОДЬБА, ЛКМ — ОГОНЬ, G — ГРАНАТА' : 'WIDE 3D'}
     `;
 
     if (bodycamUnit.lastWords && (!me.alive || framesSinceDeath > 0 || !bodycamIsLive)) {
       const mStatus = bodycamUnit.memeData ? ` (${bodycamUnit.memeData.statusTitle})` : '';
       document.getElementById('killcam-subtitle').textContent = `🎤 «${bodycamUnit.lastWords}»${mStatus}`;
     } else {
-      document.getElementById('killcam-subtitle').textContent = `Прямая трансляция — ${bodycamUnit.faction.name}`;
+      document.getElementById('killcam-subtitle').textContent = `Прямая трансляция — ${bodycamUnit.faction.name} | Убийств: ${liveKills}`;
     }
 
     if (signalLost) {
       kCtx.fillStyle = '#07090c'; kCtx.fillRect(0, 0, KW, KH);
-      for (let i = 0; i < 520; i++) {
-        const rx = Math.random() * KW, ry = Math.random() * KH;
-        const rw = 2 + Math.random() * 55, rh = 1 + Math.random() * 3;
-        const v = Math.floor(Math.random() * 95);
+      for (let i = 0; i < 180; i++) {
+        const v = (Math.random() * 95) | 0;
         kCtx.fillStyle = `rgb(${v},${v},${v})`;
-        kCtx.fillRect(rx, ry, rw, rh);
+        kCtx.fillRect(Math.random() * KW, Math.random() * KH, 4 + Math.random() * 50, 2);
       }
       kCtx.fillStyle = 'rgba(220, 38, 38, 0.9)'; kCtx.font = 'bold 26px Consolas, monospace'; kCtx.textAlign = 'center';
       kCtx.fillText('NO SIGNAL // СВЯЗЬ С КАМЕРОЙ ПОТЕРЯНА', KW / 2, KH / 2 - 22);
       if (bodycamUnit.memeData) {
-        kCtx.fillStyle = '#fef08a';
-        kCtx.font = 'bold 18px Consolas, monospace';
-        kCtx.fillText(`«${bodycamUnit.lastWords}»`, KW / 2, KH / 2 + 12);
-        kCtx.fillStyle = '#f472b6';
-        kCtx.font = '15px Consolas, monospace';
+        kCtx.fillStyle = '#fef08a'; kCtx.font = 'bold 18px Consolas, monospace';
+        kCtx.fillText(`«${bodycamUnit.lastWords}» (Убийств за бой: ${liveKills})`, KW / 2, KH / 2 + 12);
+        kCtx.fillStyle = '#f472b6'; kCtx.font = '15px Consolas, monospace';
         kCtx.fillText(`${bodycamUnit.memeData.statusTitle} — ${bodycamUnit.memeData.viewsText}`, KW / 2, KH / 2 + 40);
       }
       kCtx.textAlign = 'left';
@@ -2481,260 +2560,248 @@ function openBodycamView(unit, liveMode = false) {
     const cosYaw = Math.cos(camYaw), sinYaw = Math.sin(camYaw);
     const cosPitch = Math.cos(camPitch), sinPitch = Math.sin(camPitch);
     const fov = KW * 0.74;
+    const halfW = KW * 0.5, halfH = KH * 0.5;
 
-    function project3DPoint(wx, wy, wz) {
+    function projectFast(wx, wy, wz) {
       const dx = wx - me.x, dy = wy - me.y, dz = wz - camZ;
       const forward = dx * cosYaw + dy * sinYaw;
+      if (forward <= 1.2) return null;
       const right = -dx * sinYaw + dy * cosYaw;
+      // Отсечение за пределами бокового угла обзора (~140 градусов)
+      if (Math.abs(right) > forward * 1.45) return null;
       const depth = forward * cosPitch + dz * sinPitch;
-      const up = -forward * sinPitch + dz * cosPitch;
       if (depth <= 1.2) return null;
-
-      let nx = right / depth;
-      let ny = up / depth;
-      const r2 = nx * nx + ny * ny;
-      const distort = 1 - Math.min(0.22, r2 * 0.085);
-      nx *= distort;
-      ny *= distort;
-
-      return { x: KW / 2 + nx * fov, y: KH / 2 - ny * fov, depth };
-    }
-
-    function localToWorld(ox, oy, oz, ang, lx, ly, lz, tiltAngle = 0) {
-      const ty = ly * Math.cos(tiltAngle) - lz * Math.sin(tiltAngle);
-      const tz = ly * Math.sin(tiltAngle) + lz * Math.cos(tiltAngle);
-      const ca = Math.cos(ang), sa = Math.sin(ang);
-      return { x: ox + lx * ca - ty * sa, y: oy + lx * sa + ty * ca, z: oz + tz };
-    }
-
-    const polyList = [];
-    function pushQuad3D(p1, p2, p3, p4, color) {
-      const s1 = project3DPoint(p1.x, p1.y, p1.z), s2 = project3DPoint(p2.x, p2.y, p2.z);
-      const s3 = project3DPoint(p3.x, p3.y, p3.z), s4 = project3DPoint(p4.x, p4.y, p4.z);
-      if (!s1 || !s2 || !s3 || !s4) return;
-      const avgDepth = (s1.depth + s2.depth + s3.depth + s4.depth) * 0.25;
-      if (avgDepth > 1600) return;
-      polyList.push({ depth: avgDepth, pts: [s1, s2, s3, s4], color });
-    }
-
-    function addOrientedBox3D(ox, oy, oz, ang, tilt, x0, x1, y0, y1, z0, z1, baseColor) {
-      const v000 = localToWorld(ox, oy, oz, ang, x0, y0, z0, tilt), v100 = localToWorld(ox, oy, oz, ang, x1, y0, z0, tilt);
-      const v110 = localToWorld(ox, oy, oz, ang, x1, y1, z0, tilt), v010 = localToWorld(ox, oy, oz, ang, x0, y1, z0, tilt);
-      const v001 = localToWorld(ox, oy, oz, ang, x0, y0, z1, tilt), v101 = localToWorld(ox, oy, oz, ang, x1, y0, z1, tilt);
-      const v111 = localToWorld(ox, oy, oz, ang, x1, y1, z1, tilt), v011 = localToWorld(ox, oy, oz, ang, x0, y1, z1, tilt);
-      pushQuad3D(v001, v101, v111, v011, shadeHex(baseColor, 1.2));
-      pushQuad3D(v100, v110, v111, v101, shadeHex(baseColor, 0.92));
-      pushQuad3D(v010, v000, v001, v011, shadeHex(baseColor, 0.84));
-      pushQuad3D(v000, v100, v101, v001, shadeHex(baseColor, 0.76));
-      pushQuad3D(v110, v010, v011, v111, shadeHex(baseColor, 1.04));
+      const up = -forward * sinPitch + dz * cosPitch;
+      const invDepth = fov / depth;
+      return { x: halfW + right * invDepth, y: halfH - up * invDepth, depth, scale: invDepth };
     }
 
     kCtx.save();
-    kCtx.translate(KW / 2, KH / 2); kCtx.rotate(camRoll); kCtx.translate(-KW / 2, -KH / 2);
-
-    const farGround = project3DPoint(me.x + cosYaw * 1550, me.y + sinYaw * 1550, 0);
-    const horizonY = farGround ? farGround.y : (KH / 2 + Math.tan(camPitch) * fov);
-
-    const skyGrad = kCtx.createLinearGradient(0, -KH, 0, horizonY);
-    if (isNight) {
-      skyGrad.addColorStop(0, '#020617'); skyGrad.addColorStop(1, '#0f172a');
-    } else {
-      skyGrad.addColorStop(0, '#0f172a'); skyGrad.addColorStop(0.55, '#334155');
-      skyGrad.addColorStop(0.92, '#64748b'); skyGrad.addColorStop(1, '#94a3b8');
+    if (Math.abs(camRoll) > 0.002) {
+      kCtx.translate(halfW, halfH);
+      kCtx.rotate(camRoll);
+      kCtx.translate(-halfW, -halfH);
     }
-    kCtx.fillStyle = skyGrad;
-    kCtx.fillRect(-KW * 1.5, -KH * 1.5, KW * 4, horizonY + KH * 1.5);
 
-    const groundGrad = kCtx.createLinearGradient(0, horizonY, 0, KH * 2.5);
-    groundGrad.addColorStop(0, isNight ? '#0a1408' : '#263b1e');
-    groundGrad.addColorStop(1, '#070d05');
-    kCtx.fillStyle = groundGrad;
-    kCtx.fillRect(-KW * 1.5, horizonY, KW * 4, KH * 3);
+    const horizonY = halfH + Math.tan(camPitch) * fov;
 
-    kCtx.strokeStyle = 'rgba(255, 255, 255, 0.045)';
+    // Быстрый фон неба и земли без пересоздания тяжелых градиентов
+    kCtx.fillStyle = isNight ? '#060c1a' : '#334155';
+    kCtx.fillRect(-KW * 0.5, -KH * 0.5, KW * 2, horizonY + KH * 0.5);
+    kCtx.fillStyle = isNight ? '#0a1408' : '#1e3317';
+    kCtx.fillRect(-KW * 0.5, horizonY, KW * 2, KH * 1.5);
+
+    // Опорные линии сетки на земле
+    kCtx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
     kCtx.lineWidth = 1;
-    const startGridX = Math.floor((me.x - 1000) / 100) * 100;
-    const startGridY = Math.floor((me.y - 1000) / 100) * 100;
-    for (let gx = startGridX; gx <= me.x + 1000; gx += 100) {
-      const a = project3DPoint(gx, me.y - 1000, 0), b = project3DPoint(gx, me.y + 1000, 0);
+    const startGridX = Math.floor((me.x - 800) / 160) * 160;
+    const startGridY = Math.floor((me.y - 800) / 160) * 160;
+    for (let gx = startGridX; gx <= me.x + 800; gx += 160) {
+      const a = projectFast(gx, me.y - 800, 0), b = projectFast(gx, me.y + 800, 0);
       if (a && b) { kCtx.beginPath(); kCtx.moveTo(a.x, a.y); kCtx.lineTo(b.x, b.y); kCtx.stroke(); }
     }
-    for (let gy = startGridY; gy <= me.y + 1000; gy += 100) {
-      const a = project3DPoint(me.x - 1000, gy, 0), b = project3DPoint(me.x + 1000, gy, 0);
+    for (let gy = startGridY; gy <= me.y + 800; gy += 160) {
+      const a = projectFast(me.x - 800, gy, 0), b = projectFast(me.x + 800, gy, 0);
       if (a && b) { kCtx.beginPath(); kCtx.moveTo(a.x, a.y); kCtx.lineTo(b.x, b.y); kCtx.stroke(); }
     }
 
-    for (let pr of props3D) {
-      if (Math.hypot(pr.x - me.x, pr.y - me.y) > 1300) continue;
-      const s = pr.scale;
-      if (pr.kind === 'rock') {
-        addOrientedBox3D(pr.x, pr.y, 0, 0.4, 0, -9*s, 9*s, -7*s, 7*s, 0, 7*s, '#475569');
-      } else {
-        addOrientedBox3D(pr.x, pr.y, 0, 0, 0, -3*s, 3*s, -3*s, 3*s, 0, 26*s, '#451a03');
-        addOrientedBox3D(pr.x, pr.y, 0, 0.3, 0, -16*s, 16*s, -16*s, 16*s, 22*s, 38*s, '#14532d');
-        addOrientedBox3D(pr.x, pr.y, 0, 0.8, 0, -11*s, 11*s, -11*s, 11*s, 36*s, 50*s, '#166534');
-      }
-    }
+    // Собираем видимые объекты в единый список и сортируем только по глубине объекта (вместо тысяч полигонов!)
+    const renderQueue = [];
 
-    for (let tr of trenches) {
-      if (Math.abs(tr.x - me.x) > 1300) continue;
-      addOrientedBox3D(tr.x, tr.y + tr.h / 2, 0, 0, 0, -15, -7, -tr.h / 2, tr.h / 2, 0, 5.2, '#3b2818');
-      addOrientedBox3D(tr.x, tr.y + tr.h / 2, 0, 0, 0, 7, 15, -tr.h / 2, tr.h / 2, 0, 5.2, '#3b2818');
-      addOrientedBox3D(tr.x, tr.y + tr.h / 2, 0, 0, 0, -7, 7, -tr.h / 2, tr.h / 2, 0, 0.3, '#120c07');
-    }
-
-    if (snap.sandbags) {
-      for (let sb of snap.sandbags) {
-        if (Math.hypot(sb.x - me.x, sb.y - me.y) > 900) continue;
-        addOrientedBox3D(sb.x, sb.y, 5.2, 0, 0, -3.5, 3.5, -11, 11, 0, 3.4, '#a8a29e');
-      }
-    }
-
+    // 1. Декали (воронки и лужи крови)
     for (let d of snap.decals) {
-      if (Math.hypot(d.x - me.x, d.y - me.y) > 950) continue;
-      const r = d.r;
-      pushQuad3D(
-        { x: d.x - r, y: d.y - r, z: 0.05 }, { x: d.x + r, y: d.y - r, z: 0.05 },
-        { x: d.x + r, y: d.y + r, z: 0.05 }, { x: d.x - r, y: d.y + r, z: 0.05 },
-        d.isCrater ? 'rgba(14,14,14,0.88)' : 'rgba(125,12,12,0.78)'
-      );
+      const dist = Math.hypot(d.x - me.x, d.y - me.y);
+      if (dist > 850) continue;
+      const p = projectFast(d.x, d.y, 0);
+      if (p) renderQueue.push({ depth: p.depth + 50, kind: 'decal', p, r: d.r, isCrater: d.isCrater });
     }
 
-    if (snap.severed) {
-      for (let sp of snap.severed) {
-        if (Math.hypot(sp.x - me.x, sp.y - me.y) > 700) continue;
-        addOrientedBox3D(sp.x, sp.y, sp.z, 0.5, 0, -2.5, 2.5, -1.5, 1.5, 0, 2.5, sp.color);
+    // 2. Деревья и камни
+    for (let pr of props3D) {
+      const dist = Math.hypot(pr.x - me.x, pr.y - me.y);
+      if (dist > 1100) continue;
+      const p = projectFast(pr.x, pr.y, 0);
+      if (p) renderQueue.push({ depth: p.depth, kind: 'prop', p, pr });
+    }
+
+    // 3. Траншеи
+    for (let tr of trenches) {
+      if (Math.abs(tr.x - me.x) > 1100) continue;
+      const p1 = projectFast(tr.x, tr.y, 0);
+      const p2 = projectFast(tr.x, tr.y + tr.h, 0);
+      if (p1 || p2) {
+        const avgD = ((p1 ? p1.depth : 600) + (p2 ? p2.depth : 600)) * 0.5;
+        renderQueue.push({ depth: avgD + 20, kind: 'trench', tr });
       }
     }
 
-    if (snap.drones) {
-      for (let dr of snap.drones) {
-        if (Math.hypot(dr.x - me.x, dr.y - me.y) > 1200) continue;
-        addOrientedBox3D(dr.x, dr.y, dr.z, dr.angle, 0, -4, 4, -4, 4, 0, 2, '#facc15');
-      }
-    }
-
-    const shouts3D = [];
+    // 4. Юниты (солдаты, БМП, гаубицы)
     for (let ou of snap.units) {
       if (ou.id === me.id) continue;
       const dist = Math.hypot(ou.x - me.x, ou.y - me.y);
-      if (dist > 1500) continue;
+      if (dist > 1250) continue;
+      const p = projectFast(ou.x, ou.y, 0);
+      if (p) renderQueue.push({ depth: p.depth, kind: 'unit', p, ou, dist });
+    }
 
-      if (ou.type === 'vehicle') {
-        const hullCol = ou.alive ? ou.bodyColor : '#1e293b';
-        const turCol = ou.alive ? ou.helmColor : '#0f172a';
-        addOrientedBox3D(ou.x, ou.y, 0, ou.angle, 0, -22, 22, -14, -9, 0, 6, '#111827');
-        addOrientedBox3D(ou.x, ou.y, 0, ou.angle, 0, -22, 22, 9, 14, 0, 6, '#111827');
-        addOrientedBox3D(ou.x, ou.y, 0, ou.angle, 0, -20, 20, -11, 11, 4, 13, hullCol);
-        addOrientedBox3D(ou.x, ou.y, 0, ou.angle, 0, -9, 9, -7, 7, 13, 19, turCol);
-        addOrientedBox3D(ou.x, ou.y, 0, ou.angle, 0, 9, 28, -1.2, 1.2, 15, 17, '#0f172a');
-        continue;
-      }
-
-      if (ou.type === 'artillery') {
-        addOrientedBox3D(ou.x, ou.y, 0, ou.angle, 0, -14, 8, -9, -6, 0, 7, '#451a03');
-        addOrientedBox3D(ou.x, ou.y, 0, ou.angle, 0, -14, 8, 6, 9, 0, 7, '#451a03');
-        addOrientedBox3D(ou.x, ou.y, 0, ou.angle, 0, -10, 22, -2, 2, 6, 10, '#334155');
-        continue;
-      }
-
-      const tilt = !ou.alive ? (ou.side === 1 ? -Math.PI / 2 : Math.PI / 2) : (ou.downed ? -0.95 : 0);
-      const baseOz = !ou.alive ? 2.6 : 0;
-      const stride = (ou.alive && ou.moving) ? Math.sin(snap.tick * 0.35 + ou.id) * 2.5 : 0;
-      const bState = ou.bodyState || { head: 'ok', lArm: 'ok', rArm: 'ok', lLeg: 'ok', rLeg: 'ok' };
-
-      if (bState.lLeg !== 'severed') addOrientedBox3D(ou.x, ou.y, baseOz, ou.angle, tilt, -1.8 + stride, 1.8 + stride, -3.6, -0.6, 0, 7.5, ou.helmColor);
-      if (bState.rLeg !== 'severed') addOrientedBox3D(ou.x, ou.y, baseOz, ou.angle, tilt, -1.8 - stride, 1.8 - stride, 0.6, 3.6, 0, 7.5, ou.helmColor);
-      addOrientedBox3D(ou.x, ou.y, baseOz, ou.angle, tilt, -2.6, 2.6, -4.2, 4.2, 7.5, 15.2, ou.bodyColor);
-
-      // Брызги крови на форме бойца в 3D-камере
-      if (ou.bloodCount > 0) {
-        addOrientedBox3D(ou.x, ou.y, baseOz, ou.angle, tilt, 2.4, 2.9, -2.8, 1.5, 9.0, 14.0, '#991b1b');
-      }
-
-      if (ou.isMedic) addOrientedBox3D(ou.x, ou.y, baseOz, ou.angle, tilt, 2.5, 2.9, -2.2, 2.2, 9.5, 13.5, '#ffffff');
-      else addOrientedBox3D(ou.x, ou.y, baseOz, ou.angle, tilt, 2.5, 2.8, -3.5, 3.5, 10.5, 12.2, ou.stripe);
-
-      if (bState.lArm !== 'severed') addOrientedBox3D(ou.x, ou.y, baseOz, ou.angle, tilt, -1.2, 4.5, -5.8, -4.2, 9.5, 14.5, ou.bodyColor);
-      if (bState.rArm !== 'severed') addOrientedBox3D(ou.x, ou.y, baseOz, ou.angle, tilt, -1.2, 5.2, 4.2, 5.8, 9.5, 14.5, ou.bodyColor);
-
-      if (ou.alive && !ou.isMedic) {
-        addOrientedBox3D(ou.x, ou.y, baseOz, ou.angle, tilt, 1.5, 12.5, -0.8, 0.8, 11.2, 12.4, '#111827');
-        if (ou.shootFlash > 0) addOrientedBox3D(ou.x, ou.y, baseOz, ou.angle, tilt, 12.5, 16.5, -1.6, 1.6, 10.5, 13.1, '#facc15');
-      }
-
-      if (bState.head !== 'severed') {
-        if (ou.gender === 'f') addOrientedBox3D(ou.x, ou.y, baseOz, ou.angle, tilt, -3.4, -1.8, -2.1, 2.1, 13.5, 17.5, '#451a03');
-        addOrientedBox3D(ou.x, ou.y, baseOz, ou.angle, tilt, -2.2, 2.2, -2.2, 2.2, 15.2, 18.8, '#f3cfa4');
-        addOrientedBox3D(ou.x, ou.y, baseOz, ou.angle, tilt, -2.6, 2.6, -2.6, 2.6, 17.6, 19.8, ou.helmColor);
-      } else {
-        addOrientedBox3D(ou.x, ou.y, baseOz, ou.angle, tilt, -1.8, 1.8, -1.8, 1.8, 15.2, 16.4, '#dc2626');
-      }
-
-      if (ou.isFlag && ou.alive) {
-        addOrientedBox3D(ou.x, ou.y, 0, ou.angle, 0, 2.5, 3.5, 4.5, 5.5, 0, 34, '#78350f');
-        const wave = Math.sin(snap.tick * 0.25) * 1.5;
-        const flagCols = Array.isArray(ou.flagType) ? ou.flagType : (ou.flagType === 'nato' ? ['#1d4ed8'] : ['#dc2626']);
-        const bandH = 11 / flagCols.length;
-        flagCols.forEach((fc, idx) => {
-          addOrientedBox3D(ou.x, ou.y, 0, ou.angle, 0, -14, 2.5, 4.8 + wave * 0.3, 5.4 + wave * 0.3, 23 + (flagCols.length - 1 - idx) * bandH, 23 + (flagCols.length - idx) * bandH, fc);
-        });
-      }
-
-      if (ou.shout && dist < 480) {
-        const headScreen = project3DPoint(ou.x, ou.y, 23);
-        if (headScreen) shouts3D.push({ text: ou.shout, x: headScreen.x, y: headScreen.y, depth: headScreen.depth });
+    // 5. Дроны
+    if (snap.drones) {
+      for (let dr of snap.drones) {
+        const p = projectFast(dr.x, dr.y, dr.z);
+        if (p) renderQueue.push({ depth: p.depth, kind: 'drone', p });
       }
     }
 
+    // 6. Частицы взрывов и огня
+    for (let pt of snap.particles) {
+      const p = projectFast(pt.x, pt.y, pt.z);
+      if (p && p.depth < 1100) renderQueue.push({ depth: p.depth, kind: 'particle', p, pt });
+    }
+
+    // Сортировка от дальних к ближним
+    renderQueue.sort((a, b) => b.depth - a.depth);
+
+    for (let item of renderQueue) {
+      if (item.kind === 'decal') {
+        const rad = item.r * item.p.scale;
+        kCtx.fillStyle = item.isCrater ? 'rgba(15,15,15,0.82)' : 'rgba(130,12,12,0.75)';
+        kCtx.beginPath();
+        kCtx.ellipse(item.p.x, item.p.y, rad, rad * 0.35, 0, 0, Math.PI * 2);
+        kCtx.fill();
+      } else if (item.kind === 'prop') {
+        const sc = item.p.scale * item.pr.scale;
+        if (item.pr.kind === 'rock') {
+          kCtx.fillStyle = '#475569';
+          kCtx.fillRect(item.p.x - 8 * sc, item.p.y - 7 * sc, 16 * sc, 7 * sc);
+        } else {
+          kCtx.fillStyle = '#451a03';
+          kCtx.fillRect(item.p.x - 2.5 * sc, item.p.y - 26 * sc, 5 * sc, 26 * sc);
+          kCtx.fillStyle = '#14532d';
+          kCtx.beginPath(); kCtx.arc(item.p.x, item.p.y - 32 * sc, 15 * sc, 0, Math.PI * 2); kCtx.fill();
+        }
+      } else if (item.kind === 'trench') {
+        const tr = item.tr;
+        for (let sy = tr.y; sy < tr.y + tr.h; sy += 35) {
+          const pSeg = projectFast(tr.x, sy, 0);
+          if (pSeg) {
+            const sc = pSeg.scale;
+            kCtx.fillStyle = '#3b2818';
+            kCtx.fillRect(pSeg.x - 14 * sc, pSeg.y - 5 * sc, 28 * sc, 5 * sc);
+            kCtx.fillStyle = '#a8a29e';
+            kCtx.fillRect(pSeg.x - 10 * sc, pSeg.y - 8 * sc, 20 * sc, 3 * sc);
+          }
+        }
+      } else if (item.kind === 'unit') {
+        const ou = item.ou;
+        const p = item.p;
+        const sc = p.scale;
+
+        if (ou.type === 'vehicle') {
+          kCtx.fillStyle = ou.alive ? ou.bodyColor : '#1e293b';
+          kCtx.fillRect(p.x - 20 * sc, p.y - 13 * sc, 40 * sc, 13 * sc);
+          kCtx.fillStyle = ou.alive ? ou.helmColor : '#0f172a';
+          kCtx.fillRect(p.x - 10 * sc, p.y - 19 * sc, 20 * sc, 6 * sc);
+          continue;
+        }
+        if (ou.type === 'artillery') {
+          kCtx.fillStyle = '#334155';
+          kCtx.fillRect(p.x - 12 * sc, p.y - 10 * sc, 24 * sc, 8 * sc);
+          continue;
+        }
+
+        kCtx.save();
+        kCtx.translate(p.x, p.y);
+        if (!ou.alive) kCtx.rotate(ou.side === 1 ? -Math.PI / 2 : Math.PI / 2);
+        else if (ou.downed) kCtx.rotate(ou.side === 1 ? -0.55 : 0.55);
+
+        // Ноги
+        kCtx.fillStyle = ou.helmColor;
+        kCtx.fillRect(-3.5 * sc, -7.5 * sc, 3 * sc, 7.5 * sc);
+        kCtx.fillRect(0.5 * sc, -7.5 * sc, 3 * sc, 7.5 * sc);
+
+        // Торс
+        kCtx.fillStyle = ou.bodyColor;
+        kCtx.fillRect(-4.2 * sc, -15.5 * sc, 8.4 * sc, 8 * sc);
+
+        // Пятна крови на униформе
+        if (ou.bloodCount > 0) {
+          kCtx.fillStyle = '#991b1b';
+          kCtx.fillRect(-2.5 * sc, -14 * sc, 4 * sc, 4 * sc);
+        }
+
+        // Опознавательная повязка или крест медика
+        if (ou.isMedic) {
+          kCtx.fillStyle = '#ffffff';
+          kCtx.fillRect(-2.5 * sc, -14 * sc, 5 * sc, 5 * sc);
+          kCtx.fillStyle = '#ef4444';
+          kCtx.fillRect(-0.8 * sc, -13.5 * sc, 1.6 * sc, 4 * sc);
+        } else {
+          kCtx.fillStyle = ou.stripe;
+          kCtx.fillRect(-4.2 * sc, -13 * sc, 8.4 * sc, 1.6 * sc);
+        }
+
+        // Голова и каска
+        const bState = ou.bodyState || { head: 'ok' };
+        if (bState.head !== 'severed') {
+          kCtx.fillStyle = '#f3cfa4';
+          kCtx.beginPath(); kCtx.arc(0, -17.5 * sc, 2.3 * sc, 0, Math.PI * 2); kCtx.fill();
+          kCtx.fillStyle = ou.helmColor;
+          kCtx.beginPath(); kCtx.arc(0, -18.2 * sc, 2.6 * sc, Math.PI, 0); kCtx.fill();
+        }
+
+        // Оружие и вспышка
+        if (ou.alive && !ou.isMedic) {
+          kCtx.fillStyle = '#0f172a';
+          kCtx.fillRect(2 * sc, -12.5 * sc, 8 * sc, 1.4 * sc);
+          if (ou.shootFlash > 0) {
+            kCtx.fillStyle = '#facc15';
+            kCtx.beginPath(); kCtx.arc(11 * sc, -12 * sc, 3 * sc, 0, Math.PI * 2); kCtx.fill();
+          }
+        }
+        kCtx.restore();
+
+        // Флаг знаменосца
+        if (ou.isFlag && ou.alive) {
+          kCtx.fillStyle = '#78350f';
+          kCtx.fillRect(p.x + 3 * sc, p.y - 34 * sc, 1.2 * sc, 34 * sc);
+          kCtx.fillStyle = Array.isArray(ou.flagType) ? ou.flagType[0] : (ou.flagType === 'nato' ? '#1d4ed8' : '#dc2626');
+          kCtx.fillRect(p.x + 4 * sc, p.y - 34 * sc, 12 * sc, 8 * sc);
+        }
+
+        // Надписи криков
+        if (ou.shout && ou.alive && item.dist < 420) {
+          const fSize = Math.max(10, Math.min(18, Math.round(3800 / p.depth)));
+          kCtx.font = `bold ${fSize}px sans-serif`;
+          const tw = kCtx.measureText(ou.shout).width;
+          const sy = p.y - 23 * sc;
+          kCtx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+          kCtx.fillRect(p.x - tw / 2 - 4, sy - fSize - 2, tw + 8, fSize + 5);
+          kCtx.fillStyle = '#fef08a';
+          kCtx.fillText(ou.shout, p.x - tw / 2, sy);
+        }
+      } else if (item.kind === 'drone') {
+        kCtx.fillStyle = '#facc15';
+        kCtx.beginPath(); kCtx.arc(item.p.x, item.p.y, Math.max(2, 4 * item.p.scale), 0, Math.PI * 2); kCtx.fill();
+      } else if (item.kind === 'particle') {
+        kCtx.fillStyle = item.pt.color;
+        kCtx.beginPath(); kCtx.arc(item.p.x, item.p.y, Math.max(2, item.pt.r * 0.7 * item.p.scale), 0, Math.PI * 2); kCtx.fill();
+      }
+    }
+
+    // Трассеры пуль и снарядов
     for (let pr of snap.projectiles) {
       if (pr.kind === 'bullet' || pr.kind === 'cannon' || pr.kind === 'rpg') {
-        const pHead = project3DPoint(pr.x, pr.y, pr.z);
-        const pTail = project3DPoint(pr.x - pr.vx * 2.2, pr.y - pr.vy * 2.2, pr.z);
-        if (pHead && pTail && pHead.depth < 1450) {
-          polyList.push({
-            depth: pHead.depth, isLine: true, p1: pHead, p2: pTail,
-            color: pr.kind === 'rpg' ? '#f97316' : (pr.kind === 'cannon' ? '#fb923c' : '#fef08a'),
-            width: Math.max(1.5, (pr.kind === 'rpg' ? 5 : (pr.kind === 'cannon' ? 4 : 2.2)) * (500 / pHead.depth))
-          });
+        const pHead = projectFast(pr.x, pr.y, pr.z);
+        const pTail = projectFast(pr.x - pr.vx * 2, pr.y - pr.vy * 2, pr.z);
+        if (pHead && pTail) {
+          kCtx.strokeStyle = pr.kind === 'rpg' ? '#f97316' : (pr.kind === 'cannon' ? '#fb923c' : '#fef08a');
+          kCtx.lineWidth = Math.max(1.5, 2.2 * pHead.scale);
+          kCtx.beginPath(); kCtx.moveTo(pHead.x, pHead.y); kCtx.lineTo(pTail.x, pTail.y); kCtx.stroke();
         }
-      } else if (pr.kind !== 'flame') {
-        addOrientedBox3D(pr.x, pr.y, pr.z, 0, 0, -2, 2, -2, 2, -2, 2, '#0f172a');
       }
     }
 
-    for (let pt of snap.particles) {
-      const dist = Math.hypot(pt.x - me.x, pt.y - me.y);
-      if (dist > 1350) continue;
-      const r = pt.r * 0.72;
-      addOrientedBox3D(pt.x, pt.y, Math.max(r, pt.z), 0.5, 0.3, -r, r, -r, r, -r, r, pt.color);
-    }
-
-    polyList.sort((a, b) => b.depth - a.depth);
-    for (let item of polyList) {
-      if (item.isLine) {
-        kCtx.strokeStyle = item.color; kCtx.lineWidth = item.width;
-        kCtx.beginPath(); kCtx.moveTo(item.p1.x, item.p1.y); kCtx.lineTo(item.p2.x, item.p2.y); kCtx.stroke();
-      } else {
-        kCtx.fillStyle = item.color;
-        kCtx.beginPath();
-        kCtx.moveTo(item.pts[0].x, item.pts[0].y); kCtx.lineTo(item.pts[1].x, item.pts[1].y);
-        kCtx.lineTo(item.pts[2].x, item.pts[2].y); kCtx.lineTo(item.pts[3].x, item.pts[3].y);
-        kCtx.closePath(); kCtx.fill();
-      }
-    }
-
-    shouts3D.sort((a, b) => b.depth - a.depth);
-    for (let sh of shouts3D) {
-      const fSize = Math.max(11, Math.min(20, Math.round(4200 / sh.depth)));
-      kCtx.font = `bold ${fSize}px sans-serif`;
-      const tw = kCtx.measureText(sh.text).width;
-      kCtx.fillStyle = 'rgba(15, 23, 42, 0.82)';
-      kCtx.fillRect(sh.x - tw / 2 - 5, sh.y - fSize - 4, tw + 10, fSize + 7);
-      kCtx.fillStyle = '#fef08a';
-      kCtx.fillText(sh.text, sh.x - tw / 2, sh.y);
-    }
-
+    // Оружие от 1-го лица
     if (framesSinceDeath < 5 && !me.isMedic) {
       const recoil = me.shootFlash > 0 ? 14 : 0;
       const gunDrop = framesSinceDeath * 36;
@@ -2768,26 +2835,12 @@ function openBodycamView(unit, liveMode = false) {
       }
 
       if (me.shootFlash > 0) {
-        const flashGrad = kCtx.createRadialGradient(
-          KW * 0.53 + gunBobX, KH * 0.63 + gunBobY + gunDrop, 4,
-          KW * 0.53 + gunBobX, KH * 0.63 + gunBobY + gunDrop, 48
-        );
-        flashGrad.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
-        flashGrad.addColorStop(0.4, 'rgba(250, 204, 21, 0.85)');
-        flashGrad.addColorStop(1, 'rgba(249, 115, 22, 0)');
-        kCtx.fillStyle = flashGrad;
-        kCtx.beginPath(); kCtx.arc(KW * 0.53 + gunBobX, KH * 0.63 + gunBobY + gunDrop, 48, 0, Math.PI * 2); kCtx.fill();
+        kCtx.fillStyle = 'rgba(250, 204, 21, 0.88)';
+        kCtx.beginPath(); kCtx.arc(KW * 0.53 + gunBobX, KH * 0.63 + gunBobY + gunDrop, 32, 0, Math.PI * 2); kCtx.fill();
       }
     }
 
     kCtx.restore();
-
-    const gradVig = kCtx.createRadialGradient(KW / 2, KH / 2, KW * 0.34, KW / 2, KH / 2, KW * 0.66);
-    gradVig.addColorStop(0, 'rgba(0,0,0,0)');
-    gradVig.addColorStop(0.85, 'rgba(0,0,0,0.42)');
-    gradVig.addColorStop(1, 'rgba(0,0,0,0.88)');
-    kCtx.fillStyle = gradVig;
-    kCtx.fillRect(0, 0, KW, KH);
 
     const woundAlpha = me.hp < me.maxHp * 0.5 ? (1 - me.hp / (me.maxHp * 0.5)) * 0.28 : 0;
     const totalRed = Math.min(0.68, woundAlpha + camShockIntensity * 0.25 + (framesSinceDeath > 0 ? 0.22 + fallT * 0.42 : 0));
@@ -2817,7 +2870,7 @@ document.getElementById('btn-close-killcam').onclick = () => {
   document.getElementById('killcam-overlay').style.display = 'none';
 };
 
-// --- АНАТОМИЧЕСКАЯ ИЛЛЮСТРАЦИЯ В ИНСПЕКТОРЕ (С БРЫЗГАМИ КРОВИ) ---
+// --- АНАТОМИЧЕСКАЯ ИЛЛЮСТРАЦИЯ В ИНСПЕКТОРЕ ---
 const diagCanvas = document.getElementById('body-diagram');
 const dCtx = diagCanvas.getContext('2d');
 
@@ -2855,7 +2908,6 @@ function drawBodyDiagram(u) {
   drawLimb(b.lLeg, 58, 102, 12, 54);
   drawLimb(b.rLeg, 40, 102, 12, 54);
 
-  // Отрисовка пятен крови поверх анатомической схемы
   if (u.bloodStains && u.bloodStains.length > 0) {
     dCtx.fillStyle = 'rgba(153, 27, 27, 0.88)';
     for (let bs of u.bloodStains) {
@@ -2924,6 +2976,7 @@ function updateInspector() {
     <div>Статус: ${statusText}</div>
     <div>Здоровье: <strong>${u.invulnerable ? '∞' : Math.ceil(u.hp)} / ${u.maxHp}</strong></div>
     ${medicHtml}
+    <div><span class="kills-badge">🎯 Убийств: ${u.kills || 0}</span></div>
     <div><span class="ai-badge">🧠 ИИ: ${u.aiState || 'В бою'}</span></div>
     ${memeHtml}
     ${woundsHtml}
@@ -2937,7 +2990,6 @@ function updateInspector() {
     invBtn.onclick = () => { setUnitInvulnerable(u, !u.invulnerable); updateInspector(); };
   } else invBtn.style.display = 'none';
 
-  // Кнопка принудительного полевого расстрела бойца ближайшим союзником
   const execBtn = document.getElementById('btn-execute-ally');
   if (u.alive && u.type === 'infantry' && !u.invulnerable) {
     execBtn.style.display = 'block';
