@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<title>Тактический Симулятор Сражений v11.0 — Баланс медиков, Огнемётчики и Ночной бой</title>
+<title>Тактический Симулятор Сражений v12.0 — Брызги крови и Дисциплина</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
   body {
@@ -113,7 +113,7 @@
     gap: 4px;
     pointer-events: none;
     z-index: 12;
-    max-width: 340px;
+    max-width: 350px;
   }
   .kf-item {
     background: rgba(15, 20, 28, 0.85);
@@ -214,9 +214,9 @@
     font-size: 11px;
     margin: 2px 2px 0 0;
   }
-  #btn-killcam, #btn-live-bodycam, #btn-invuln {
+  #btn-killcam, #btn-live-bodycam, #btn-invuln, #btn-execute-ally {
     width: 100%;
-    margin-top: 7px;
+    margin-top: 6px;
     padding: 7px;
     font-size: 12px;
     display: none;
@@ -389,6 +389,9 @@
   <label style="display:flex;align-items:center;gap:3px;cursor:pointer;">
     <input type="checkbox" id="chk-retreat" checked> Бегство
   </label>
+  <label style="display:flex;align-items:center;gap:3px;cursor:pointer;" title="Паникёры достают союзников, и те могут их расстрелять">
+    <input type="checkbox" id="chk-discipline" checked> Самосуд в отряде
+  </label>
 
   <button id="btn-view" class="btn-amber">Вид: 3D</button>
   <button id="btn-weather" class="btn-dark">☀️ День</button>
@@ -433,6 +436,7 @@
       <div id="inspector-info"></div>
     </div>
     <button id="btn-invuln" class="btn-god">🛡️ Выдать неуязвимость</button>
+    <button id="btn-execute-ally" class="btn-amber">🔫 Приказать расстрелять (за панику)</button>
     <button id="btn-live-bodycam" class="btn-green">🎥 3D Камера бойца (Live / WASD)</button>
     <button id="btn-killcam" class="btn-red">📼 Запись момента гибели (3D Bodycam)</button>
   </div>
@@ -482,6 +486,8 @@ const SHOUTS = {
     flame: ["Выжигаем окоп!!", "Огнём по ним!!"],
     droneAlert: ["Фиди-миди, дрон!!", "Не над, не надо, FPV!!", "Свои, свои, воздух!!", "Больна-больна, бежим!!"],
     wounded: ["Больна-больна!!", "Свои! Свои!!", "Не над, не надо!!", "Фиди-миди!!", "Ай, больна-больна!!"],
+    annoy: ["Братан, ну прикрой, мне страшно!!", "Дай аптечку, ну дай!!", "Давай назад отойдём, а?!", "Слышь, не бросай меня!!"],
+    execute: ["Отстань, достал уже!!", "Расстрел за паникёрство!!", "Хватит ныть, в расход!!"],
     medic: ["Терпи, накладываю жгут!", "Перевязываю, не дёргайся!"],
     medicEmpty: ["Бинты кончились! В бой!!", "Аптечки пустые, прикрываю!"],
     retreat: ["Свои! Свои! Отходим!!", "Не над, не надо, назад!!"]
@@ -493,6 +499,8 @@ const SHOUTS = {
     flame: ["Огнемёт пошёл!!"],
     droneAlert: ["Фиди-миди, воздух!!", "Разбегайсь, не надо!!"],
     wounded: ["Больна-больна!!", "Свои! Свои!!", "Не над, не надо!!"],
+    annoy: ["Браток, страшно, отойдём!!", "Дай патронов, ну дай!!"],
+    execute: ["Ни шагу назад, паникёр!!", "Расстрел за трусость!!"],
     medic: ["Держись, перевязываю!"],
     medicEmpty: ["Бинты кончились, беру винтовку!"],
     retreat: ["Отходим на рубеж!", "Свои, отходим!"]
@@ -504,6 +512,8 @@ const SHOUTS = {
     flame: ["Огнём!!"],
     droneAlert: ["Фиди-миди, огненный змей!!", "Не над, не надо!!"],
     wounded: ["Больна-больна!!", "Свои! Свои!!"],
+    annoy: ["Братцы, бежим отсюда!!"],
+    execute: ["Не мути строй!!"],
     medic: ["Терпи, служивый!"],
     medicEmpty: ["Корпия кончилась, в строй!"],
     retreat: ["Отступаем!"]
@@ -515,6 +525,8 @@ const SHOUTS = {
     flame: ["Burn them out!!"],
     droneAlert: ["Fidi-midi, drone!!", "No-no-no, FPV!!", "Friendly! Friendly!!"],
     wounded: ["Bolna-bolna!!", "Svoi! Svoi!!", "No-no, stop!!", "Fidi-midi!!"],
+    annoy: ["Bro, let's get out of here!!", "Give me ammo, please!!"],
+    execute: ["Shut up, deserter!!", "Stop panicking!!"],
     medic: ["Hold still, patching you up!"],
     medicEmpty: ["Out of medkits! Engaging!!"],
     retreat: ["Fall back!", "We're overrun!", "Retreat!"]
@@ -526,6 +538,8 @@ const SHOUTS = {
     flame: ["Flammenwerfer!!"],
     droneAlert: ["Fidi-midi, Drohne!!", "Nicht, nicht!!"],
     wounded: ["Bolna-bolna!!", "Eigene! Eigene!!", "Nicht, nicht!!"],
+    annoy: ["Kamerad, zurück!!"],
+    execute: ["Kein Rückzug, Feigling!!"],
     medic: ["Ich verbinde dich!"],
     medicEmpty: ["Keine Verbände mehr!"],
     retreat: ["Rückzug!"]
@@ -537,6 +551,8 @@ const SHOUTS = {
     flame: ["Lance-flammes!!"],
     droneAlert: ["Fidi-midi, drone!!"],
     wounded: ["Bolna-bolna!!", "Amis! Amis!!", "Non, non!!"],
+    annoy: ["Mon ami, fuyons!!"],
+    execute: ["Silence, lâche!!"],
     medic: ["Courage, soldat!"],
     medicEmpty: ["Plus de bandages!"],
     retreat: ["Retraite!"]
@@ -756,6 +772,33 @@ function pushKillfeed(text, color = '#ef4444') {
   setTimeout(() => { if (div.parentNode) div.remove(); }, 5500);
 }
 
+// Добавление брызг крови на тело/униформу/каску бойца и его ближайших соседей
+function splatterBloodOnUnit(u, count = 3) {
+  if (!u || u.type !== 'infantry') return;
+  if (!u.bloodStains) u.bloodStains = [];
+  const zones = ['torso', 'head', 'lArm', 'rArm', 'lLeg', 'rLeg'];
+  for (let i = 0; i < count; i++) {
+    if (u.bloodStains.length >= 26) u.bloodStains.shift();
+    u.bloodStains.push({
+      zone: zones[Math.floor(Math.random() * zones.length)],
+      ox: (Math.random() - 0.5) * 6,
+      oy: (Math.random() - 0.5) * 7,
+      r: 1.2 + Math.random() * 1.9
+    });
+  }
+}
+
+function splatterNearbyUnits(x, y, radius = 58, intensity = 3) {
+  for (let other of units) {
+    if (other.alive && other.type === 'infantry') {
+      const d = Math.hypot(other.x - x, other.y - y);
+      if (d <= radius) {
+        splatterBloodOnUnit(other, Math.max(1, Math.round(intensity * (1 - d / (radius + 10)))));
+      }
+    }
+  }
+}
+
 function setUnitInvulnerable(u, state) {
   if (!u || !u.alive) return;
   u.invulnerable = state;
@@ -764,6 +807,7 @@ function setUnitInvulnerable(u, state) {
     u.bleeding = 0;
     u.burning = 0;
     u.downed = false;
+    u.bloodStains = [];
     if (u.type === 'infantry' && u.body) {
       Object.keys(u.body).forEach(k => { if (u.body[k] === 'damaged') u.body[k] = 'ok'; });
     }
@@ -788,6 +832,7 @@ function buildLiveSnapshot() {
       bodyColor: u.faction.body, helmColor: u.faction.helm, stripe: u.faction.stripe,
       flagType: u.faction.flag,
       bodyState: u.body ? { ...u.body } : null,
+      bloodCount: u.bloodStains ? u.bloodStains.length : 0,
       shout: u.shoutTimer > 0 ? u.shoutText : null,
       lastWords: u.lastWords || ""
     })),
@@ -812,7 +857,7 @@ function triggerShout(u, category) {
   const list = dict[category] || dict.attack;
   u.shoutText = list[Math.floor(Math.random() * list.length)];
   u.shoutTimer = 125;
-  u.shoutIsPain = (category === 'wounded' || category === 'droneAlert');
+  u.shoutIsPain = (category === 'wounded' || category === 'droneAlert' || category === 'execute');
   if (Math.random() < 0.45) playVoiceBlip(u.shoutIsPain, u.gender === 'f');
 }
 
@@ -917,6 +962,9 @@ function spawnWave(clearAll = true) {
       else if (i % 3 === 1) role = 'flanker';
 
       const gender = isMedic ? (Math.random() < 0.7 ? 'f' : 'm') : (Math.random() < 0.28 ? 'f' : 'm');
+      // Часть стрелков имеет склонность паниковать и доставать союзников
+      const isPanicker = (!isFlag && !isMedic && role === 'rifleman' && i % 5 === 0);
+
       const u = {
         id: unitIdCounter++,
         side: cfg.side,
@@ -925,6 +973,10 @@ function spawnWave(clearAll = true) {
         gender,
         isFlag,
         isMedic,
+        isPanicker,
+        annoyTarget: null,
+        annoyTimer: 0,
+        executeTarget: null,
         medkits: isMedic ? 3 : 0,
         maxMedkits: isMedic ? 3 : 0,
         healProgress: 0,
@@ -955,6 +1007,7 @@ function spawnWave(clearAll = true) {
         aiState: "Наступление",
         boundTimer: Math.floor(Math.random() * 90),
         body: createBodyState(),
+        bloodStains: [],
         wounds: [],
         shoutText: "",
         shoutTimer: 0,
@@ -995,9 +1048,14 @@ function spawnWave(clearAll = true) {
   }
 }
 
-function addBloodDecal(x, y, r = 5) {
-  if (decals.length > 950) decals.shift();
-  decals.push({ x, y, r, alpha: 0.55 + Math.random() * 0.35 });
+function addBloodDecal(x, y, r = 5, expanding = false) {
+  if (decals.length > 1050) decals.shift();
+  decals.push({
+    x, y, r,
+    maxR: expanding ? r + 6 + Math.random() * 6 : r,
+    expanding,
+    alpha: 0.62 + Math.random() * 0.3
+  });
 }
 
 function spawnSeveredPart(x, y, partType, color) {
@@ -1052,6 +1110,8 @@ function killUnit(u, causeText) {
   u.alive = false;
   u.moving = false;
   u.healTarget = null;
+  u.annoyTarget = null;
+  u.executeTarget = null;
   u.aiState = "Погиб";
   u.deathCause = causeText || "Смертельное ранение";
   if (u.trenchSlot) { u.trenchSlot.occupant = null; u.trenchSlot = null; }
@@ -1060,6 +1120,11 @@ function killUnit(u, causeText) {
   const label = u.type === 'vehicle' ? 'БМП' : (u.type === 'artillery' ? 'Гаубица' : `Боец #${u.id}`);
 
   if (u.type === 'infantry') {
+    // Растекающаяся лужа крови вокруг погибшего и брызги на ближайших солдат
+    addBloodDecal(u.x, u.y, 4.5, true);
+    splatterBloodOnUnit(u, 5);
+    splatterNearbyUnits(u.x, u.y, 58, 4);
+
     const lastPhrase = FUNNY_LAST_WORDS[Math.floor(Math.random() * FUNNY_LAST_WORDS.length)];
     u.lastWords = lastPhrase;
     u.shoutText = `💀 «${lastPhrase}»`;
@@ -1080,7 +1145,7 @@ function killUnit(u, causeText) {
   }
 }
 
-function applyAnatomyDamage(u, dmg, isExplosive = false, isFire = false) {
+function applyAnatomyDamage(u, dmg, isExplosive = false, isFire = false, customCause = null) {
   if (u.invulnerable) {
     if (Math.random() < 0.35) {
       particles.push({
@@ -1096,7 +1161,7 @@ function applyAnatomyDamage(u, dmg, isExplosive = false, isFire = false) {
     u.hp -= dmg;
     if (dmg > 45 && u.wounds.length < 6) u.wounds.push("Пробитие брони");
     if (u.hp <= 0) {
-      killUnit(u, "Уничтожение техники");
+      killUnit(u, customCause || "Уничтожение техники");
       playExplosion(true);
       for (let k = 0; k < 18; k++) {
         particles.push({
@@ -1109,7 +1174,6 @@ function applyAnatomyDamage(u, dmg, isExplosive = false, isFire = false) {
     return;
   }
 
-  // Если ранили санитара во время перевязки — процесс срывается
   if (u.isMedic && u.healTarget) {
     u.healTarget = null;
     u.healProgress = 0;
@@ -1119,22 +1183,26 @@ function applyAnatomyDamage(u, dmg, isExplosive = false, isFire = false) {
     u.hp -= dmg;
     u.burning = 180;
     if (!u.wounds.includes("Ожоги от огнемёта")) u.wounds.push("Ожоги от огнемёта");
-    if (u.hp <= 0) killUnit(u, "Сгорел в окопе");
+    if (u.hp <= 0) killUnit(u, customCause || "Сгорел в окопе");
     else if (Math.random() < 0.6) triggerShout(u, 'wounded');
     return;
   }
 
+  // Брызги крови на форму раненого и его соседей
+  splatterBloodOnUnit(u, isExplosive ? 6 : 3);
+  splatterNearbyUnits(u.x, u.y, 48, isExplosive ? 4 : 2);
+
   u.hp -= dmg;
   const roll = Math.random();
   const heavyHit = isExplosive || dmg >= 38;
-  let lastCause = isExplosive ? "Погиб от осколков" : "Пулевое ранение";
+  let lastCause = customCause || (isExplosive ? "Погиб от осколков" : "Пулевое ранение");
 
   if (roll < 0.14) {
     if (heavyHit && u.body.head !== 'severed') {
       u.body.head = 'severed';
       u.body.brain = 'severed';
       u.wounds.push("Голова разнесена (вылет мозгов)");
-      lastCause = "Попадание в голову";
+      if (!customCause) lastCause = "Попадание в голову";
       spawnSeveredPart(u.x, u.y, 'brain', '#f472b6');
       spawnSeveredPart(u.x, u.y, 'head', u.faction.helm);
       for (let i = 0; i < 8; i++) addBloodDecal(u.x + (Math.random()-0.5)*28, u.y + (Math.random()-0.5)*28, 4 + Math.random()*5);
@@ -1323,6 +1391,7 @@ function updateSimulation() {
 
   const s1Alive = units.filter(u => u.alive && u.side === 1);
   const s2Alive = units.filter(u => u.alive && u.side === 2);
+  const disciplineEnabled = document.getElementById('chk-discipline').checked;
 
   if (document.getElementById('chk-retreat').checked) {
     if (s1Alive.length > 0 && s1Alive.length < initialCounts[1] * 0.25 && s2Alive.length > s1Alive.length * 1.6) {
@@ -1338,9 +1407,15 @@ function updateSimulation() {
     2: s2Alive.find(u => u.isFlag)
   };
 
-  // Спуск парашютных ящиков снабжения
   for (let cr of supplyCrates) {
     if (cr.z > 0) cr.z = Math.max(0, cr.z - 1.4);
+  }
+
+  // Плавное растекание луж крови вокруг погибших
+  for (let d of decals) {
+    if (d.expanding && d.r < d.maxR) {
+      d.r += 0.035;
+    }
   }
 
   if (frameCounter % 12 === 0) {
@@ -1364,7 +1439,6 @@ function updateSimulation() {
 
     if (u.invulnerable) { u.hp = u.maxHp; u.bleeding = 0; u.burning = 0; }
 
-    // Эффект горения от огнемёта
     if (u.burning > 0) {
       u.burning--;
       u.hp -= 0.16;
@@ -1374,7 +1448,6 @@ function updateSimulation() {
       if (u.hp <= 0) { killUnit(u, "Сгорел от огнемёта"); continue; }
     }
 
-    // Пополнение аптечек у ящика снабжения
     if (u.isMedic && u.medkits < u.maxMedkits) {
       for (let cr of supplyCrates) {
         if (cr.z === 0 && cr.charges > 0 && Math.hypot(cr.x - u.x, cr.y - u.y) < 34) {
@@ -1414,15 +1487,77 @@ function updateSimulation() {
       triggerShout(u, u.retreating ? 'retreat' : (u.downed ? 'wounded' : 'attack'));
     }
 
+    // Кровотечение и прерывистый кровавый след при движении раненого
     if (u.bleeding > 0 && !u.bandaged && !u.invulnerable) {
       u.hp -= u.bleeding;
-      if (Math.random() < 0.08) addBloodDecal(u.x, u.y, 3 + Math.random() * 3);
+      if (Math.random() < 0.14) addBloodDecal(u.x + (Math.random()-0.5)*5, u.y + (Math.random()-0.5)*5, 2.2 + Math.random() * 2.5);
       if (u.hp <= 0) { killUnit(u, "Истёк кровью"); continue; }
     }
 
     const enemies = u.side === 1 ? s2Alive : s1Alive;
     const allies = u.side === 1 ? s1Alive : s2Alive;
 
+    // --- ПОЛЕВОЙ РАССТРЕЛ НАЗОЙЛИВОГО СОЮЗНИКА / ПАНИКЁРА ---
+    if (u.type === 'infantry' && u.executeTarget) {
+      const victim = u.executeTarget;
+      if (!victim.alive || victim.invulnerable) {
+        u.executeTarget = null;
+      } else {
+        u.aiState = `Расстреливает паникёра #${victim.id}`;
+        const d = Math.hypot(victim.x - u.x, victim.y - u.y);
+        const ang = Math.atan2(victim.y - u.y, victim.x - u.x);
+        u.angle = ang;
+        if (d > 26) {
+          u.x += Math.cos(ang) * 1.65;
+          u.y += Math.sin(ang) * 1.65;
+          u.moving = true;
+        } else {
+          u.shootFlash = 5;
+          playShot('rifle');
+          triggerShout(u, 'execute');
+          applyAnatomyDamage(victim, 999, false, false, `Расстрелян союзником #${u.id} за паникёрство`);
+          splatterBloodOnUnit(u, 6);
+          u.executeTarget = null;
+        }
+        continue;
+      }
+    }
+
+    // --- ПОВЕДЕНИЕ ПАНИКЁРА, КОТОРЫЙ ДОСТАЁТ СОЮЗНИКОВ ---
+    if (disciplineEnabled && u.type === 'infantry' && u.isPanicker && !u.downed && !u.retreating) {
+      if (!u.annoyTarget || !u.annoyTarget.alive || u.annoyTarget.isMedic) {
+        const candidates = allies.filter(a => a !== u && a.type === 'infantry' && a.alive && !a.isMedic && !a.isPanicker);
+        if (candidates.length > 0 && Math.random() < 0.03) {
+          u.annoyTarget = candidates[Math.floor(Math.random() * candidates.length)];
+          u.annoyTimer = 0;
+        }
+      }
+
+      if (u.annoyTarget) {
+        const targetAlly = u.annoyTarget;
+        const d = Math.hypot(targetAlly.x - u.x, targetAlly.y - u.y);
+        const ang = Math.atan2(targetAlly.y - u.y, targetAlly.x - u.x);
+        u.angle = ang;
+        u.aiState = `Достаёт союзника #${targetAlly.id}`;
+
+        if (d > 18) {
+          u.x += Math.cos(ang) * 1.48;
+          u.y += Math.sin(ang) * 1.48;
+          u.moving = true;
+        } else {
+          u.annoyTimer++;
+          if (u.shoutTimer <= 0) triggerShout(u, 'annoy');
+          // Через ~3.5 секунды назойливости союзник не выдерживает и расстреливает паникёра!
+          if (u.annoyTimer >= 210) {
+            targetAlly.executeTarget = u;
+            u.annoyTarget = null;
+          }
+        }
+        continue;
+      }
+    }
+
+    // --- УГРОЗА ОТ ВРАЖЕСКИХ FPV-ДРОНОВ ---
     let nearestThreatDrone = null;
     let minDroneDist = 250;
     for (let dr of drones) {
@@ -1475,9 +1610,8 @@ function updateSimulation() {
       continue;
     }
 
-    // --- СБАЛАНСИРОВАННЫЙ ИИ САНИТАРА (3 АПТЕЧКИ + 3.5 СЕК ПЕРЕВЯЗКА + КУЛДАУН) ---
+    // --- ИИ САНИТАРА ---
     if (u.isMedic && !u.downed && u.medkits > 0) {
-      // Если уже перевязывает раненого — ждём завершения таймера (210 тиков ~ 3.5 сек)
       if (u.healTarget) {
         const wa = u.healTarget;
         if (!wa.alive || wa.bandaged || Math.hypot(wa.x - u.x, wa.y - u.y) > 26) {
@@ -1493,13 +1627,11 @@ function updateSimulation() {
             if (wa.body.lLeg === 'ok' && wa.body.rLeg === 'ok') wa.downed = false;
             wa.wounds.push("Жгут (санитар)");
             u.medkits--;
-            u.healCooldown = 180; // 3 сек передышки перед следующим раненым
+            u.healCooldown = 180;
             u.healTarget = null;
             u.healProgress = 0;
             particles.push({ x: wa.x, y: wa.y, z: 18, vx: 0, vy: 0, vz: 0.7, r: 8, color: '#22c55e', life: 30 });
-            if (u.medkits <= 0) {
-              triggerShout(u, 'medicEmpty');
-            }
+            if (u.medkits <= 0) triggerShout(u, 'medicEmpty');
           }
           continue;
         }
@@ -1632,7 +1764,6 @@ function updateSimulation() {
       u.x += Math.cos(ang) * 0.85; u.y += Math.sin(ang) * 0.85; u.moving = true;
     }
 
-    // Санитар с оставшимися бинтами не лезет в перестрелку, но если бинты кончились — стреляет!
     if (u.isMedic && u.medkits > 0) continue;
 
     let rate = u.type === 'artillery' ? 190 : (u.type === 'vehicle' ? 14 : (u.role === 'sniper' ? u.faction.rate * 1.85 : u.faction.rate));
@@ -1815,7 +1946,7 @@ function updateSimulation() {
             }
             if (p.kind === 'flame') {
               applyAnatomyDamage(u, p.dmg, false, true);
-              continue; // Огнемёт жжёт всех в потоке
+              continue;
             }
             const behindCover = isNearNaturalCover(u);
             if ((u.trenchSlot || behindCover) && Math.random() < 0.48 && p.kind === 'bullet') { hit = true; break; }
@@ -1928,7 +2059,6 @@ function renderBattle() {
     ctx.fillRect(p.x - 3 * p.scale, p.y - 6 * p.scale, 6 * p.scale, 12 * p.scale);
   }
 
-  // Ящики снабжения с парашютом
   for (let cr of supplyCrates) {
     const p = worldToScreen(cr.x, cr.y, cr.z);
     ctx.fillStyle = '#16a34a';
@@ -2049,6 +2179,18 @@ function renderBattle() {
       ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(0, -17*sc, 3*sc, 0, Math.PI*2); ctx.fill();
     }
 
+    // Отрисовка динамических брызг крови прямо на форме и каске бойца!
+    if (u.bloodStains && u.bloodStains.length > 0) {
+      ctx.fillStyle = '#991b1b';
+      for (let bs of u.bloodStains) {
+        const bx = (bs.ox * 0.7) * sc;
+        const by = (-13 + bs.oy * 0.8) * sc;
+        ctx.beginPath();
+        ctx.arc(bx, by, bs.r * 0.75 * sc, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
     if (u.alive && (!u.isMedic || u.medkits <= 0)) {
       ctx.strokeStyle = u.role === 'flame' ? '#ea580c' : (u.role === 'at' ? '#365314' : '#0f172a');
       ctx.lineWidth = (u.role === 'at' || u.role === 'flame' ? 3.4 : 2.2) * sc;
@@ -2057,7 +2199,6 @@ function renderBattle() {
     }
     ctx.restore();
 
-    // Полоска прогресса перевязки над санитаром
     if (u.alive && u.isMedic && u.healTarget && u.healProgress > 0) {
       const pct = Math.min(1, u.healProgress / 210);
       ctx.fillStyle = '#0f172a';
@@ -2097,7 +2238,7 @@ function renderBattle() {
   }
 
   for (let pr of projectiles) {
-    if (pr.kind === 'flame') continue; // Отрисовывается частицами пламени
+    if (pr.kind === 'flame') continue;
     const p = worldToScreen(pr.x, pr.y, pr.z);
     if (pr.kind === 'bullet' || pr.kind === 'cannon' || pr.kind === 'rpg') {
       ctx.strokeStyle = pr.kind === 'rpg' ? '#f97316' : (pr.antiAir ? '#38bdf8' : (pr.kind === 'cannon' ? '#fb923c' : '#fde047'));
@@ -2506,6 +2647,11 @@ function openBodycamView(unit, liveMode = false) {
       if (bState.rLeg !== 'severed') addOrientedBox3D(ou.x, ou.y, baseOz, ou.angle, tilt, -1.8 - stride, 1.8 - stride, 0.6, 3.6, 0, 7.5, ou.helmColor);
       addOrientedBox3D(ou.x, ou.y, baseOz, ou.angle, tilt, -2.6, 2.6, -4.2, 4.2, 7.5, 15.2, ou.bodyColor);
 
+      // Брызги крови на форме бойца в 3D-камере
+      if (ou.bloodCount > 0) {
+        addOrientedBox3D(ou.x, ou.y, baseOz, ou.angle, tilt, 2.4, 2.9, -2.8, 1.5, 9.0, 14.0, '#991b1b');
+      }
+
       if (ou.isMedic) addOrientedBox3D(ou.x, ou.y, baseOz, ou.angle, tilt, 2.5, 2.9, -2.2, 2.2, 9.5, 13.5, '#ffffff');
       else addOrientedBox3D(ou.x, ou.y, baseOz, ou.angle, tilt, 2.5, 2.8, -3.5, 3.5, 10.5, 12.2, ou.stripe);
 
@@ -2671,7 +2817,7 @@ document.getElementById('btn-close-killcam').onclick = () => {
   document.getElementById('killcam-overlay').style.display = 'none';
 };
 
-// --- АНАТОМИЧЕСКАЯ ИЛЛЮСТРАЦИЯ В ИНСПЕКТОРЕ ---
+// --- АНАТОМИЧЕСКАЯ ИЛЛЮСТРАЦИЯ В ИНСПЕКТОРЕ (С БРЫЗГАМИ КРОВИ) ---
 const diagCanvas = document.getElementById('body-diagram');
 const dCtx = diagCanvas.getContext('2d');
 
@@ -2708,6 +2854,22 @@ function drawBodyDiagram(u) {
   drawLimb(b.rArm, 25, 43, 11, 42);
   drawLimb(b.lLeg, 58, 102, 12, 54);
   drawLimb(b.rLeg, 40, 102, 12, 54);
+
+  // Отрисовка пятен крови поверх анатомической схемы
+  if (u.bloodStains && u.bloodStains.length > 0) {
+    dCtx.fillStyle = 'rgba(153, 27, 27, 0.88)';
+    for (let bs of u.bloodStains) {
+      let cx = 55, cy = 62;
+      if (bs.zone === 'head') { cx = 55; cy = 24; }
+      else if (bs.zone === 'lArm') { cx = 79; cy = 60; }
+      else if (bs.zone === 'rArm') { cx = 30; cy = 60; }
+      else if (bs.zone === 'lLeg') { cx = 64; cy = 125; }
+      else if (bs.zone === 'rLeg') { cx = 46; cy = 125; }
+      dCtx.beginPath();
+      dCtx.arc(cx + bs.ox * 1.8, cy + bs.oy * 2.2, bs.r * 1.4, 0, Math.PI * 2);
+      dCtx.fill();
+    }
+  }
 }
 
 const ROLE_NAMES = {
@@ -2774,6 +2936,25 @@ function updateInspector() {
     invBtn.classList.toggle('active', !!u.invulnerable);
     invBtn.onclick = () => { setUnitInvulnerable(u, !u.invulnerable); updateInspector(); };
   } else invBtn.style.display = 'none';
+
+  // Кнопка принудительного полевого расстрела бойца ближайшим союзником
+  const execBtn = document.getElementById('btn-execute-ally');
+  if (u.alive && u.type === 'infantry' && !u.invulnerable) {
+    execBtn.style.display = 'block';
+    execBtn.onclick = () => {
+      let shooter = null, bestD = Infinity;
+      for (let cand of units) {
+        if (cand !== u && cand.alive && cand.type === 'infantry' && cand.side === u.side && !cand.downed) {
+          const d = Math.hypot(cand.x - u.x, cand.y - u.y);
+          if (d < bestD) { bestD = d; shooter = cand; }
+        }
+      }
+      if (shooter) {
+        shooter.executeTarget = u;
+        triggerShout(shooter, 'execute');
+      }
+    };
+  } else execBtn.style.display = 'none';
 
   const liveCamBtn = document.getElementById('btn-live-bodycam');
   if (u.alive && u.type === 'infantry') {
