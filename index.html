@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<title>Тактический Симулятор Сражений v6.5 — Захват и Допрос Пленных</title>
+<title>Тактический Симулятор Сражений v6.6 — Неуязвимость</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
   body {
@@ -67,6 +67,9 @@
   button.btn-red:hover { background: #b91c1c; }
   button.btn-dark { background: #374151; }
   button.btn-dark:hover { background: #4b5563; }
+  button.btn-god { background: #0284c7; border: 1px solid #38bdf8; }
+  button.btn-god:hover { background: #0369a1; }
+  button.btn-god.active { background: #eab308; color: #0f172a; border-color: #fef08a; }
 
   #canvas-wrap {
     position: relative;
@@ -140,7 +143,7 @@
     font-size: 11px;
     margin: 2px 2px 0 0;
   }
-  #btn-killcam, #btn-force-capture {
+  #btn-killcam, #btn-force-capture, #btn-invuln {
     width: 100%;
     margin-top: 8px;
     padding: 7px;
@@ -219,6 +222,7 @@
     <span>Пех:</span><input type="number" id="f1-inf" value="35" min="0" max="300">
     <span>Тех:</span><input type="number" id="f1-veh" value="2" min="0" max="100">
     <span>Арт:</span><input type="number" id="f1-art" value="2" min="0" max="100">
+    <button id="btn-god-s1" class="btn-god" title="Выдать неуязвимость всей Стороне 1">🛡️ Бог С1</button>
   </div>
 
   <div class="faction-panel f2-border">
@@ -227,6 +231,7 @@
     <span>Пех:</span><input type="number" id="f2-inf" value="35" min="0" max="300">
     <span>Тех:</span><input type="number" id="f2-veh" value="2" min="0" max="100">
     <span>Арт:</span><input type="number" id="f2-art" value="2" min="0" max="100">
+    <button id="btn-god-s2" class="btn-god" title="Выдать неуязвимость всей Стороне 2">🛡️ Бог С2</button>
   </div>
 
   <label style="display:flex;align-items:center;gap:3px;cursor:pointer;">
@@ -265,6 +270,7 @@
       <canvas id="body-diagram" width="110" height="175"></canvas>
       <div id="inspector-info"></div>
     </div>
+    <button id="btn-invuln" class="btn-god">🛡️ Выдать неуязвимость</button>
     <button id="btn-force-capture" class="btn-amber">⛓ Захватить и утащить на допрос в тыл</button>
     <button id="btn-killcam" class="btn-red">🎥 Запись нашлемной камеры (3D от 1-го лица)</button>
   </div>
@@ -281,7 +287,7 @@
     <div id="killcam-subtitle">Запись момента гибели...</div>
   </div>
 
-  <div id="help-hint">Бойцы хватают врагов и убегают с ними на тыловую точку допроса (отмечена кругом у края карты)!</div>
+  <div id="help-hint">Кликни по бойцу или технике — можно выдать неуязвимость (🛡️) или захватить на допрос!</div>
 </div>
 
 <script>
@@ -405,6 +411,14 @@ function playShot(type) {
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
     osc.connect(gain); gain.connect(audioCtx.destination);
     osc.start(now); osc.stop(now + 0.11);
+  } else if (type === 'shield') {
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(620 + Math.random() * 180, now);
+    osc.frequency.exponentialRampToValueAtTime(980, now + 0.09);
+    gain.gain.setValueAtTime(0.05, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(now); osc.stop(now + 0.09);
   } else {
     osc.type = 'triangle';
     osc.frequency.setValueAtTime(340 + Math.random()*120, now);
@@ -482,8 +496,8 @@ const WORLD_H = 1300;
 let is3D = true;
 let paused = false;
 let cam = { x: WORLD_W / 2, y: WORLD_H / 2, zoom: 0.68 };
+let sideGodMode = { 1: false, 2: false };
 
-// Тыловые точки допроса пленных для каждой стороны
 const INTERROGATION_ZONES = {
   1: { x: 170, y: WORLD_H / 2 },
   2: { x: WORLD_W - 170, y: WORLD_H / 2 }
@@ -503,6 +517,23 @@ let frameCounter = 0;
 let worldHistory = [];
 const MAX_HISTORY = 115;
 
+function setUnitInvulnerable(u, state) {
+  if (!u || !u.alive) return;
+  u.invulnerable = state;
+  if (state) {
+    u.hp = u.maxHp;
+    u.bleeding = 0;
+    u.downed = false;
+    if (u.type === 'infantry' && u.body) {
+      Object.keys(u.body).forEach(k => {
+        if (u.body[k] === 'damaged') u.body[k] = 'ok';
+      });
+    }
+    particles.push({ x: u.x, y: u.y, z: 16, vx: 0, vy: 0, vz: 0.8, r: 12, color: '#38bdf8', life: 28 });
+    playShot('shield');
+  }
+}
+
 function recordWorldSnapshot() {
   if (frameCounter % 2 !== 0) return;
   const snap = {
@@ -513,6 +544,7 @@ function recordWorldSnapshot() {
       shootFlash: u.shootFlash || 0,
       alive: u.alive, downed: u.downed, isFlag: u.isFlag, isMedic: u.isMedic,
       captured: u.captured || false,
+      invulnerable: u.invulnerable || false,
       bodyColor: u.faction.body, helmColor: u.faction.helm, stripe: u.faction.stripe,
       flagType: u.faction.flag,
       bodyState: u.body ? { ...u.body } : null,
@@ -602,6 +634,7 @@ function spawnWave(clearAll = true) {
     const fac = FACTIONS[cfg.key];
     const baseX = cfg.side === 1 ? 260 : WORLD_W - 260;
     const dir = cfg.side === 1 ? 1 : -1;
+    const isSideGod = sideGodMode[cfg.side];
 
     for (let i = 0; i < cfg.inf; i++) {
       const isFlag = (i === 0 && !units.some(u => u.side === cfg.side && u.isFlag && u.alive));
@@ -619,6 +652,7 @@ function spawnWave(clearAll = true) {
         hp: fac.hp,
         maxHp: fac.hp,
         alive: true,
+        invulnerable: isSideGod,
         downed: false,
         moving: false,
         shootFlash: 0,
@@ -629,7 +663,6 @@ function spawnWave(clearAll = true) {
         angle: dir === 1 ? 0 : Math.PI,
         trenchSlot: null,
         retreating: false,
-        // Состояния захвата и допроса
         carryingUnit: null,
         carriedBy: null,
         targetToCapture: null,
@@ -655,7 +688,7 @@ function spawnWave(clearAll = true) {
         id: unitIdCounter++, side: cfg.side, type: 'vehicle', factionKey: cfg.key, faction: fac,
         x: baseX - dir * (30 + Math.random() * 120),
         y: 140 + (i + 0.5) * ((WORLD_H - 280) / Math.max(1, cfg.veh)),
-        hp: 460, maxHp: 460, alive: true, downed: false, moving: false, shootFlash: 0, bleeding: 0,
+        hp: 460, maxHp: 460, alive: true, invulnerable: isSideGod, downed: false, moving: false, shootFlash: 0, bleeding: 0,
         cooldown: Math.random() * 25, angle: dir === 1 ? 0 : Math.PI, retreating: false, wounds: []
       });
     }
@@ -665,7 +698,7 @@ function spawnWave(clearAll = true) {
         id: unitIdCounter++, side: cfg.side, type: 'artillery', factionKey: cfg.key, faction: fac,
         x: cfg.side === 1 ? 85 + (i % 2) * 35 : WORLD_W - 85 - (i % 2) * 35,
         y: 130 + (i + 0.5) * ((WORLD_H - 260) / Math.max(1, cfg.art)),
-        hp: 150, maxHp: 150, alive: true, downed: false, moving: false, shootFlash: 0, bleeding: 0,
+        hp: 150, maxHp: 150, alive: true, invulnerable: isSideGod, downed: false, moving: false, shootFlash: 0, bleeding: 0,
         cooldown: 60 + Math.random() * 90, angle: dir === 1 ? 0 : Math.PI, retreating: false, wounds: []
       });
     }
@@ -701,7 +734,7 @@ function releaseCarryLinks(u) {
 }
 
 function killUnit(u, causeText) {
-  if (!u.alive) return;
+  if (!u.alive || u.invulnerable) return;
   u.hp = 0;
   u.alive = false;
   u.moving = false;
@@ -714,8 +747,12 @@ function killUnit(u, causeText) {
   }
 }
 
-// Действие на точке допроса в тылу
 function applyInterrogationAction(interrogator, prisoner) {
+  if (prisoner.invulnerable) {
+    particles.push({ x: prisoner.x, y: prisoner.y, z: 14, vx: 0, vy: 0, vz: 1, r: 9, color: '#38bdf8', life: 18 });
+    playShot('shield');
+    return;
+  }
   playShot('hit_punch');
   triggerShout(interrogator, 'interrogateQ');
   setTimeout(() => { if (prisoner.alive) triggerShout(prisoner, 'interrogateA'); }, 350);
@@ -749,6 +786,24 @@ function applyInterrogationAction(interrogator, prisoner) {
 }
 
 function applyAnatomyDamage(u, dmg, isExplosive = false) {
+  if (u.invulnerable) {
+    // Визуальная вспышка отражения урона щитом
+    if (Math.random() < 0.35) {
+      particles.push({
+        x: u.x + (Math.random() - 0.5) * 10,
+        y: u.y + (Math.random() - 0.5) * 10,
+        z: 10 + Math.random() * 8,
+        vx: (Math.random() - 0.5) * 1.5,
+        vy: (Math.random() - 0.5) * 1.5,
+        vz: 0.8,
+        r: 6,
+        color: '#38bdf8',
+        life: 14
+      });
+    }
+    return;
+  }
+
   if (u.type !== 'infantry') {
     u.hp -= dmg;
     if (dmg > 45 && u.wounds.length < 6) u.wounds.push("Пробитие брони");
@@ -875,10 +930,10 @@ function updateSimulation() {
 
   if (document.getElementById('chk-retreat').checked) {
     if (s1Alive.length > 0 && s1Alive.length < initialCounts[1] * 0.25 && s2Alive.length > s1Alive.length * 1.6) {
-      s1Alive.forEach(u => { if (!u.retreating && !u.captured) { u.retreating = true; if (Math.random()<0.35) triggerShout(u, 'retreat'); } });
+      s1Alive.forEach(u => { if (!u.retreating && !u.captured && !u.invulnerable) { u.retreating = true; if (Math.random()<0.35) triggerShout(u, 'retreat'); } });
     }
     if (s2Alive.length > 0 && s2Alive.length < initialCounts[2] * 0.25 && s1Alive.length > s2Alive.length * 1.6) {
-      s2Alive.forEach(u => { if (!u.retreating && !u.captured) { u.retreating = true; if (Math.random()<0.35) triggerShout(u, 'retreat'); } });
+      s2Alive.forEach(u => { if (!u.retreating && !u.captured && !u.invulnerable) { u.retreating = true; if (Math.random()<0.35) triggerShout(u, 'retreat'); } });
     }
   }
 
@@ -893,7 +948,11 @@ function updateSimulation() {
     u.moving = false;
     if (!u.alive) continue;
 
-    // Если пленного сейчас тащат или допрашивают в тылу
+    if (u.invulnerable) {
+      u.hp = u.maxHp;
+      u.bleeding = 0;
+    }
+
     if (u.carriedBy) {
       if (!u.carriedBy.alive || u.carriedBy.carryingUnit !== u) {
         u.carriedBy = null;
@@ -914,7 +973,7 @@ function updateSimulation() {
       triggerShout(u, u.retreating ? 'retreat' : (u.downed ? 'wounded' : 'attack'));
     }
 
-    if (u.bleeding > 0 && !u.bandaged && !u.captured) {
+    if (u.bleeding > 0 && !u.bandaged && !u.captured && !u.invulnerable) {
       u.hp -= u.bleeding;
       if (Math.random() < 0.08) addBloodDecal(u.x, u.y, 3 + Math.random() * 3);
       if (u.hp <= 0) {
@@ -926,7 +985,6 @@ function updateSimulation() {
     const enemies = u.side === 1 ? s2Alive : s1Alive;
     const allies = u.side === 1 ? s1Alive : s2Alive;
 
-    // --- 1. УВОД ПЛЕННОГО / РАНЕНОГО В ТЫЛ И ДОПРОС НА МЕСТЕ ---
     if (u.type === 'infantry' && u.carryingUnit) {
       const prisoner = u.carryingUnit;
       if (!prisoner.alive) {
@@ -940,7 +998,6 @@ function updateSimulation() {
         u.angle = ang;
 
         if (distToZone > 24) {
-          // Убегает с пленным в свой тыл!
           u.x += Math.cos(ang) * 1.45;
           u.y += Math.sin(ang) * 1.45;
           u.moving = true;
@@ -949,7 +1006,6 @@ function updateSimulation() {
           prisoner.angle = ang;
           prisoner.moving = true;
         } else {
-          // Добежали до тыловой точки допроса! Начинаем допрос прямо на карте
           prisoner.inInterrogation = true;
           prisoner.interrogator = u;
           prisoner.x = zone.x + (u.side === 1 ? -14 : 14);
@@ -961,7 +1017,6 @@ function updateSimulation() {
             u.interrogateTimer = 0;
             u.interrogateCycles++;
             applyInterrogationAction(u, prisoner);
-            // После 4 раундов допроса заканчиваем и возвращаемся в бой
             if (u.interrogateCycles >= 4 || !prisoner.alive) {
               if (prisoner.alive) prisoner.wounds.push("Допрос окончен (оставлен в тылу)");
               u.interrogateCycles = 0;
@@ -973,7 +1028,6 @@ function updateSimulation() {
       }
     }
 
-    // Бегство при разгроме
     if (u.retreating && u.type === 'infantry') {
       if (u.trenchSlot) { u.trenchSlot.occupant = null; u.trenchSlot = null; }
       const retreatX = u.side === 1 ? 30 : WORLD_W - 30;
@@ -984,7 +1038,6 @@ function updateSimulation() {
       continue;
     }
 
-    // --- 2. САНИТАР ---
     if (u.isMedic && !u.downed) {
       let woundedAlly = null;
       let bestDist = 450;
@@ -1015,12 +1068,10 @@ function updateSimulation() {
       }
     }
 
-    // --- 3. ПОИСК И ЗАХВАТ ВРАГА В ПЛЕН ДЛЯ УВОДА В ТЫЛ НА ДОПРОС ---
     if (interrogateEnabled && u.type === 'infantry' && !u.isMedic && !u.isFlag && !u.downed && !u.carryingUnit) {
-      // Если назначена конкретная цель для захвата (из инспектора или автоматически)
       if (u.targetToCapture) {
         const tc = u.targetToCapture;
-        if (!tc.alive || tc.captured || tc.carriedBy) {
+        if (!tc.alive || tc.captured || tc.carriedBy || tc.invulnerable) {
           u.targetToCapture = null;
         } else {
           const d = Math.hypot(tc.x - u.x, tc.y - u.y);
@@ -1032,7 +1083,6 @@ function updateSimulation() {
             u.moving = true;
             continue;
           } else {
-            // Схватили врага! Убегаем с ним в тыл
             if (tc.trenchSlot) { tc.trenchSlot.occupant = null; tc.trenchSlot = null; }
             if (u.trenchSlot) { u.trenchSlot.occupant = null; u.trenchSlot = null; }
             tc.captured = true;
@@ -1048,10 +1098,9 @@ function updateSimulation() {
         }
       }
 
-      // Автоматический захват ближайшего раненого или одинокого врага в радиусе 135 пикс.
       if (Math.random() < 0.08) {
         const candidate = enemies.find(e =>
-          e.type === 'infantry' && e.alive && !e.captured && !e.carriedBy && !e.carryingUnit &&
+          e.type === 'infantry' && e.alive && !e.captured && !e.carriedBy && !e.carryingUnit && !e.invulnerable &&
           (e.downed || e.hp < e.maxHp * 0.75) &&
           Math.hypot(e.x - u.x, e.y - u.y) < 135
         );
@@ -1243,7 +1292,6 @@ function renderBattle() {
     ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
   }
 
-  // Отрисовка тыловых точек допроса пленных
   if (document.getElementById('chk-interrogate').checked) {
     [1, 2].forEach(side => {
       const z = INTERROGATION_ZONES[side];
@@ -1294,6 +1342,18 @@ function renderBattle() {
   for (let u of sortedUnits) {
     const p = worldToScreen(u.x, u.y, 0);
     const sc = p.scale;
+
+    // Аура неуязвимости под юнитом
+    if (u.alive && u.invulnerable) {
+      const pulse = 1 + Math.sin(frameCounter * 0.14 + u.id) * 0.12;
+      const radX = (u.type === 'vehicle' ? 24 : 13) * sc * pulse;
+      const radY = (u.type === 'vehicle' ? 16 : 9) * sc * pulse;
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, radX, radY, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2 * sc;
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, radX, radY, 0, 0, Math.PI * 2); ctx.stroke();
+    }
 
     if (selectedUnit && selectedUnit.id === u.id) {
       ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.5 * sc;
@@ -1805,14 +1865,15 @@ function updateInspector() {
   box.style.display = 'block';
   const u = selectedUnit;
   const roleName = u.isFlag ? 'Знаменосец' : (u.isMedic ? 'Санитар' : (u.type === 'vehicle' ? 'Бронетехника' : (u.type === 'artillery' ? 'Гаубица' : 'Пехотинец')));
-  document.getElementById('inspector-title').textContent = `${roleName} #${u.id}`;
+  document.getElementById('inspector-title').textContent = `${roleName} #${u.id}${u.invulnerable ? ' ★' : ''}`;
 
   let statusText = !u.alive ? '<span style="color:#ef4444">Погиб</span>' :
+    (u.invulnerable ? '<span style="color:#38bdf8;font-weight:bold;">Неуязвим (Режим Бога)</span>' :
     (u.inInterrogation ? '<span style="color:#ef4444">На допросе в тылу врага</span>' :
     (u.captured ? '<span style="color:#f59e0b">Схвачен — тащат на допрос!</span>' :
     (u.carryingUnit ? `<span style="color:#38bdf8">Утаскивает пленного #${u.carryingUnit.id}</span>` :
     (u.retreating ? '<span style="color:#f59e0b">Отступает</span>' :
-    (u.downed ? '<span style="color:#f59e0b">Ранен / ведёт огонь лёжа</span>' : '<span style="color:#22c55e">В строю</span>')))));
+    (u.downed ? '<span style="color:#f59e0b">Ранен / ведёт огонь лёжа</span>' : '<span style="color:#22c55e">В строю</span>'))))));
 
   let woundsHtml = u.wounds.length === 0 ? '<div style="color:#9ca3af;margin-top:4px;">Повреждений нет</div>' :
     '<div style="margin-top:4px;">' + u.wounds.slice(-6).map(w =>
@@ -1822,16 +1883,34 @@ function updateInspector() {
   document.getElementById('inspector-info').innerHTML = `
     <div>Фракция: <strong>${u.faction.name}</strong></div>
     <div>Статус: ${statusText}</div>
-    <div>Здоровье: <strong>${Math.ceil(u.hp)} / ${u.maxHp}</strong></div>
+    <div>Здоровье: <strong>${u.invulnerable ? '∞' : Math.ceil(u.hp)} / ${u.maxHp}</strong></div>
     ${woundsHtml}
   `;
 
-  // Кнопка принудительного захвата для любого живого пехотинца
+  // Кнопка выдачи/снятия неуязвимости для любого живого юнита
+  const invBtn = document.getElementById('btn-invuln');
+  if (u.alive) {
+    invBtn.style.display = 'block';
+    if (u.invulnerable) {
+      invBtn.textContent = '🛡️ Снять неуязвимость';
+      invBtn.classList.add('active');
+    } else {
+      invBtn.textContent = '🛡️ Выдать неуязвимость';
+      invBtn.classList.remove('active');
+    }
+    invBtn.onclick = () => {
+      setUnitInvulnerable(u, !u.invulnerable);
+      updateInspector();
+    };
+  } else {
+    invBtn.style.display = 'none';
+  }
+
+  // Кнопка принудительного захвата
   const capBtn = document.getElementById('btn-force-capture');
-  if (u.alive && u.type === 'infantry' && !u.captured) {
+  if (u.alive && u.type === 'infantry' && !u.captured && !u.invulnerable) {
     capBtn.style.display = 'block';
     capBtn.onclick = () => {
-      // Находим ближайшего свободного врага к выбранному солдату и отправляем за ним
       let hunter = null, bestD = Infinity;
       for (let cand of units) {
         if (cand.alive && cand.type === 'infantry' && cand.side !== u.side && !cand.carryingUnit && !cand.captured && !cand.downed) {
@@ -1886,6 +1965,19 @@ canvas.addEventListener('wheel', e => {
   e.preventDefault();
   cam.zoom = Math.max(0.32, Math.min(3.5, cam.zoom * (e.deltaY < 0 ? 1.12 : 0.89)));
 }, { passive: false });
+
+function toggleSideGod(side, btn) {
+  sideGodMode[side] = !sideGodMode[side];
+  btn.classList.toggle('active', sideGodMode[side]);
+  btn.textContent = sideGodMode[side] ? `🛡️ Бог С${side}: ВКЛ` : `🛡️ Бог С${side}`;
+  units.forEach(u => {
+    if (u.alive && u.side === side) setUnitInvulnerable(u, sideGodMode[side]);
+  });
+  updateInspector();
+}
+
+document.getElementById('btn-god-s1').onclick = (e) => toggleSideGod(1, e.target);
+document.getElementById('btn-god-s2').onclick = (e) => toggleSideGod(2, e.target);
 
 document.getElementById('inspector-close').onclick = () => { selectedUnit = null; updateInspector(); };
 document.getElementById('btn-start').onclick = () => spawnWave(true);
