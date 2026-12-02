@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<title>Тактический Симулятор Сражений v10.0 — Tactical AI Edition</title>
+<title>Тактический Симулятор Сражений v10.5 — Предсмертные Мемы</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
   body {
@@ -63,6 +63,7 @@
   button.btn-red { background: #dc2626; }
   button.btn-dark { background: #374151; }
   button.btn-cyan { background: #0891b2; }
+  button.btn-pink { background: #db2777; }
   button.btn-god { background: #0284c7; border: 1px solid #38bdf8; }
   button.btn-god.active { background: #eab308; color: #0f172a; border-color: #fef08a; }
 
@@ -112,10 +113,10 @@
     gap: 4px;
     pointer-events: none;
     z-index: 12;
-    max-width: 320px;
+    max-width: 340px;
   }
   .kf-item {
-    background: rgba(15, 20, 28, 0.82);
+    background: rgba(15, 20, 28, 0.85);
     border-left: 3px solid #ef4444;
     padding: 4px 8px;
     border-radius: 4px;
@@ -145,7 +146,7 @@
     position: absolute;
     bottom: 14px;
     left: 14px;
-    width: 375px;
+    width: 380px;
     background: rgba(18, 22, 30, 0.96);
     border: 1px solid #4b5563;
     border-radius: 10px;
@@ -179,6 +180,20 @@
     font-weight: 600;
     margin-top: 3px;
   }
+  .meme-box {
+    margin-top: 6px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    background: rgba(219, 39, 119, 0.16);
+    border: 1px solid #ec4899;
+    color: #fbcfe8;
+  }
+  .meme-box.flop {
+    background: rgba(71, 85, 105, 0.25);
+    border-color: #64748b;
+    color: #cbd5e1;
+  }
   .wound-tag {
     display: inline-block;
     background: rgba(220, 38, 38, 0.25);
@@ -206,6 +221,65 @@
     font-size: 12px;
     display: none;
   }
+
+  /* Модальное окно «Мемы боя» */
+  #meme-modal {
+    position: absolute;
+    inset: 0;
+    background: rgba(7, 10, 16, 0.85);
+    backdrop-filter: blur(5px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 40;
+    padding: 20px;
+  }
+  .meme-window {
+    background: #161b26;
+    border: 1px solid #475569;
+    border-radius: 12px;
+    width: 100%;
+    max-width: 720px;
+    max-height: 82vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.8);
+  }
+  .meme-win-header {
+    padding: 14px 18px;
+    border-bottom: 1px solid #2d3748;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .meme-win-header h3 { font-size: 17px; color: #f8fafc; }
+  #meme-list {
+    padding: 14px 18px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .meme-card {
+    background: #1e2534;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 10px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  .meme-card.viral { border-left: 4px solid #ec4899; }
+  .meme-card.mid { border-left: 4px solid #f59e0b; }
+  .meme-card.flop { border-left: 4px solid #64748b; opacity: 0.82; }
+  .meme-quote {
+    font-size: 14px;
+    font-weight: 700;
+    color: #fef08a;
+    margin: 3px 0;
+  }
+  .meme-meta { font-size: 11px; color: #94a3b8; }
 
   /* Оверлей 3D Bodycam */
   #killcam-overlay {
@@ -258,14 +332,16 @@
     bottom: 24px;
     left: 50%;
     transform: translateX(-50%);
-    background: rgba(10, 14, 20, 0.85);
-    color: #f8fafc;
-    padding: 8px 18px;
-    border-radius: 6px;
+    background: rgba(10, 14, 20, 0.88);
+    color: #fef08a;
+    padding: 10px 20px;
+    border-radius: 8px;
     font-family: 'Consolas', monospace;
-    font-size: 13px;
-    border: 1px solid #334155;
+    font-size: 14px;
+    font-weight: 700;
+    border: 1px solid #475569;
     text-align: center;
+    max-width: 80%;
   }
   #crosshair {
     position: absolute;
@@ -318,6 +394,7 @@
   <button id="btn-slowmo" class="btn-cyan">⏱ Slow-Mo: ВЫКЛ</button>
   <button id="btn-sound" class="btn-purple">Звук: ВКЛ</button>
   <button id="btn-shouts" class="btn-purple">Крики: ВКЛ</button>
+  <button id="btn-memes-board" class="btn-pink">🔥 Мемы боя (0)</button>
   <button id="btn-start" class="btn-green">В БОЙ</button>
   <button id="btn-reinforce" class="btn-amber">+ Резерв</button>
   <button id="btn-pause" class="btn-dark">Пауза</button>
@@ -355,6 +432,17 @@
     <button id="btn-invuln" class="btn-god">🛡️ Выдать неуязвимость</button>
     <button id="btn-live-bodycam" class="btn-green">🎥 3D Камера бойца (Live / WASD)</button>
     <button id="btn-killcam" class="btn-red">📼 Запись момента гибели (3D Bodycam)</button>
+  </div>
+
+  <!-- ОКНО ПРОСМОТРА ПРЕДСМЕРТНЫХ МЕМОВ -->
+  <div id="meme-modal">
+    <div class="meme-window">
+      <div class="meme-win-header">
+        <h3>🔥 Хроника предсмертных фраз — кто стал мемом?</h3>
+        <button id="btn-close-memes" class="btn-dark">✕ Закрыть</button>
+      </div>
+      <div id="meme-list"></div>
+    </div>
   </div>
 
   <div id="killcam-overlay">
@@ -440,6 +528,24 @@ const SHOUTS = {
     retreat: ["Retraite!"]
   }
 };
+
+// Смешные предсмертные фразы бойцов перед смертью
+const FUNNY_LAST_WORDS = [
+  "Я даже историю браузера не почистил!!",
+  "Мам, я в телевизоре!!",
+  "Это вообще не по уставу, братан...",
+  "У меня кредит за микроволновку не закрыт!!",
+  "Зато завтра на построение не вставать...",
+  "Блин, я же только сухие носки надел!!",
+  "Камеру не выключай, это на Оскар!!",
+  "А в учебке говорили, что каска спасает...",
+  "Передайте сержанту, что тушёнку съел я!",
+  "Спорим, я не поймаю эту гранату?!",
+  "Ой, а кто это у нас тут жужжит?..",
+  "Пацаны, заскриньте мой лут!!",
+  "Поставьте мне лайк за этот кадр!!",
+  "Ну вот, опять каску поцарапали..."
+];
 
 const f1Sel = document.getElementById('f1-select');
 const f2Sel = document.getElementById('f2-select');
@@ -600,6 +706,7 @@ let severedParts = [];
 let trenches = [];
 let sandbags = [];
 let props3D = [];
+let memeChronicle = []; // Список всех погибших со статусом мема
 let selectedUnit = null;
 let unitIdCounter = 1;
 let initialCounts = { 1: 1, 2: 1 };
@@ -626,7 +733,7 @@ function pushKillfeed(text, color = '#ef4444') {
   div.textContent = text;
   kf.prepend(div);
   while (kf.children.length > 6) kf.removeChild(kf.lastChild);
-  setTimeout(() => { if (div.parentNode) div.remove(); }, 5000);
+  setTimeout(() => { if (div.parentNode) div.remove(); }, 5500);
 }
 
 function setUnitInvulnerable(u, state) {
@@ -659,7 +766,8 @@ function buildLiveSnapshot() {
       bodyColor: u.faction.body, helmColor: u.faction.helm, stripe: u.faction.stripe,
       flagType: u.faction.flag,
       bodyState: u.body ? { ...u.body } : null,
-      shout: u.shoutTimer > 0 ? u.shoutText : null
+      shout: u.shoutTimer > 0 ? u.shoutText : null,
+      lastWords: u.lastWords || ""
     })),
     projectiles: projectiles.map(p => ({ x: p.x, y: p.y, z: p.z || 10, vx: p.vx || 0, vy: p.vy || 0, kind: p.kind })),
     drones: drones.map(d => ({ x: d.x, y: d.y, z: d.z, angle: d.angle })),
@@ -739,6 +847,11 @@ function createBodyState() {
   return { head: 'ok', brain: 'ok', torso: 'ok', lArm: 'ok', rArm: 'ok', lLeg: 'ok', rLeg: 'ok', groin: 'ok' };
 }
 
+function updateMemeCounterBadge() {
+  const viralCount = memeChronicle.filter(m => m.tier === 'viral').length;
+  document.getElementById('btn-memes-board').textContent = `🔥 Мемы боя (${viralCount} / ${memeChronicle.length})`;
+}
+
 function spawnWave(clearAll = true) {
   if (clearAll) {
     units = [];
@@ -749,10 +862,12 @@ function spawnWave(clearAll = true) {
     decals = [];
     severedParts = [];
     worldHistory = [];
+    memeChronicle = [];
     selectedUnit = null;
     document.getElementById('inspector').style.display = 'none';
     document.getElementById('killfeed').innerHTML = '';
     unitIdCounter = 1;
+    updateMemeCounterBadge();
     buildEnvironment();
   }
 
@@ -770,7 +885,6 @@ function spawnWave(clearAll = true) {
     for (let i = 0; i < cfg.inf; i++) {
       const isFlag = (i === 0 && !units.some(u => u.side === cfg.side && u.isFlag && u.alive));
       const isMedic = (!isFlag && i % 10 === 2);
-      // Специализация бойцов ИИ: гранатомётчик (AT), снайпер (sniper), фланговый штурмовик (flanker), стрелок (rifleman)
       let role = 'rifleman';
       if (isFlag) role = 'flag';
       else if (isMedic) role = 'medic';
@@ -805,7 +919,6 @@ function spawnWave(clearAll = true) {
         grenadeCd: 180 + Math.random() * 240,
         angle: dir === 1 ? 0 : Math.PI,
         trenchSlot: null,
-        coverProp: null,
         retreating: false,
         evadeDir: (i % 2 === 0 ? 1 : -1),
         flankSide: (i % 2 === 0 ? -1 : 1),
@@ -816,6 +929,8 @@ function spawnWave(clearAll = true) {
         shoutText: "",
         shoutTimer: 0,
         shoutIsPain: false,
+        lastWords: "",
+        memeData: null,
         deathReplayFrames: null,
         deathCause: ""
       };
@@ -867,6 +982,40 @@ function spawnSeveredPart(x, y, partType, color) {
   });
 }
 
+function evaluateMemeStatus(u, phrase, causeText) {
+  const viralRoll = Math.random();
+  let tier = 'flop';
+  let statusTitle = '😐 Не фортануло (не стал мемом)';
+  let viewsText = `${Math.floor(12 + Math.random() * 140)} просмотров`;
+  let verdict = 'Камера заляпалась грязью, звук оборвался на полуслове.';
+
+  if (viralRoll > 0.62) {
+    tier = 'viral';
+    const mln = (1.2 + Math.random() * 8.4).toFixed(1);
+    statusTitle = '🔥 ЛЕГЕНДАРНЫЙ МЕМ!';
+    viewsText = `${mln} млн просмотров`;
+    verdict = `Фраза «${phrase}» разлетелась на ремиксы в TikTok и стикерпаки!`;
+  } else if (viralRoll > 0.28) {
+    tier = 'mid';
+    const k = Math.floor(45 + Math.random() * 320);
+    statusTitle = '📈 Локальный мем в чатах';
+    viewsText = `${k} тыс. просмотров`;
+    verdict = `Сослуживцы пересылают запись с нашлемной камеры друг другу.`;
+  }
+
+  return {
+    unitId: u.id,
+    unitRef: u,
+    faction: u.faction.name,
+    phrase,
+    cause: causeText,
+    tier,
+    statusTitle,
+    viewsText,
+    verdict
+  };
+}
+
 function killUnit(u, causeText) {
   if (!u.alive || u.invulnerable) return;
   u.hp = 0;
@@ -875,12 +1024,28 @@ function killUnit(u, causeText) {
   u.aiState = "Погиб";
   u.deathCause = causeText || "Смертельное ранение";
   if (u.trenchSlot) { u.trenchSlot.occupant = null; u.trenchSlot = null; }
+
   const sideColor = u.side === 1 ? '#3b82f6' : '#ef4444';
   const label = u.type === 'vehicle' ? 'БМП' : (u.type === 'artillery' ? 'Гаубица' : `Боец #${u.id}`);
-  pushKillfeed(`☠ ${label} (${u.faction.name.split(' ')[0]}): ${u.deathCause}`, sideColor);
+
   if (u.type === 'infantry') {
+    const lastPhrase = FUNNY_LAST_WORDS[Math.floor(Math.random() * FUNNY_LAST_WORDS.length)];
+    u.lastWords = lastPhrase;
+    u.shoutText = `💀 «${lastPhrase}»`;
+    u.shoutTimer = 170;
+    u.shoutIsPain = true;
+    playVoiceBlip(true, u.gender === 'f');
+
+    const memeInfo = evaluateMemeStatus(u, lastPhrase, u.deathCause);
+    u.memeData = memeInfo;
+    memeChronicle.unshift(memeInfo);
+    updateMemeCounterBadge();
+
+    pushKillfeed(`☠ Боец #${u.id}: «${lastPhrase}» [${memeInfo.tier === 'viral' ? '🔥 МЕМ!' : '💀'}]`, sideColor);
     recordWorldSnapshot();
     u.deathReplayFrames = JSON.parse(JSON.stringify(worldHistory));
+  } else {
+    pushKillfeed(`☠ ${label} (${u.faction.name.split(' ')[0]}): ${u.deathCause}`, sideColor);
   }
 }
 
@@ -1074,11 +1239,11 @@ function throwManualGrenade(u) {
   projectiles.push({
     x: u.x, y: u.y, z: 12,
     tx: u.x + Math.cos(u.angle) * 210, ty: u.y + Math.sin(u.angle) * 210,
-    startX: u.x, startY: u.y, progress: 0, speed: 0.036, side: u.side, kind: 'grenade'
+    startX: u.x, startY: u.y,
+    progress: 0, speed: 0.036, side: u.side, kind: 'grenade'
   });
 }
 
-// Проверка: находится ли боец рядом с естественным укрытием (дерево или валун)
 function isNearNaturalCover(u) {
   for (let pr of props3D) {
     if (Math.hypot(pr.x - u.x, pr.y - u.y) < 26) return pr;
@@ -1128,7 +1293,6 @@ function updateSimulation() {
 
     if (u.invulnerable) { u.hp = u.maxHp; u.bleeding = 0; }
 
-    // Ручное управление игроком
     if (manualControl && bodycamActive && bodycamUnit && bodycamUnit.id === u.id) {
       u.aiState = "Ручное управление";
       if (u.cooldown > 0) u.cooldown--;
@@ -1166,7 +1330,6 @@ function updateSimulation() {
     const enemies = u.side === 1 ? s2Alive : s1Alive;
     const allies = u.side === 1 ? s1Alive : s2Alive;
 
-    // --- 1. УГРОЗА ОТ ВРАЖЕСКИХ FPV-ДРОНОВ ---
     let nearestThreatDrone = null;
     let minDroneDist = 250;
     for (let dr of drones) {
@@ -1217,7 +1380,6 @@ function updateSimulation() {
       continue;
     }
 
-    // --- 2. ИИ САНИТАРА ---
     if (u.isMedic && !u.downed) {
       let woundedAlly = null, bestDist = 480;
       for (let a of allies) {
@@ -1247,7 +1409,6 @@ function updateSimulation() {
       }
     }
 
-    // --- 3. ПВО-ОГОНЬ ПО ДРОНАМ ---
     if (nearestThreatDrone && (u.type === 'vehicle' || (u.type === 'infantry' && !u.isMedic))) {
       u.aiState = "Ведёт огонь по FPV-дрону";
       const aimAng = Math.atan2(nearestThreatDrone.y - u.y, nearestThreatDrone.x - u.x);
@@ -1272,13 +1433,12 @@ function updateSimulation() {
 
     if (enemies.length === 0) { u.aiState = "Удерживает позицию"; continue; }
 
-    // --- 4. УМНЫЙ ВЫБОР ПРИОРИТЕТНОЙ ЦЕЛИ ПО РОЛИ ---
     let target = null, bestScore = Infinity;
     for (let e of enemies) {
       const d = Math.hypot(e.x - u.x, e.y - u.y);
       let weight = 1.0;
-      if (u.role === 'at' && (e.type === 'vehicle' || e.type === 'artillery')) weight = 0.28; // Гранатомётчики охотятся на технику
-      else if (u.role === 'sniper' && (e.isFlag || e.isMedic || e.role === 'at')) weight = 0.45; // Снайперы выбивают офицеров/медиков/РПГ
+      if (u.role === 'at' && (e.type === 'vehicle' || e.type === 'artillery')) weight = 0.28;
+      else if (u.role === 'sniper' && (e.isFlag || e.isMedic || e.role === 'at')) weight = 0.45;
       else if (u.type === 'vehicle' && e.type === 'vehicle') weight = 0.55;
       const score = d * weight;
       if (score < bestScore) { bestScore = score; target = e; }
@@ -1289,12 +1449,10 @@ function updateSimulation() {
     const ang = Math.atan2(target.y - u.y, target.x - u.x);
     u.angle = ang;
 
-    // --- 5. ТАКТИЧЕСКОЕ ПЕРЕМЕЩЕНИЕ: ПЕРЕБЕЖКИ, УКРЫТИЯ И ФЛАНГОВЫЙ ОБХОД ---
     if (u.type === 'infantry') {
       u.boundTimer = (u.boundTimer + 1) % 130;
-      const isBounding = u.boundTimer < 78; // 60% времени — рывок, 40% — остановка для прицельного огня
+      const isBounding = u.boundTimer < 78;
 
-      // Поиск окопа
       if (!u.trenchSlot && !u.downed && u.role !== 'flanker' && trenches.length > 0) {
         for (let tr of trenches) {
           if (tr.side === u.side) {
@@ -1318,7 +1476,6 @@ function updateSimulation() {
       } else if (u.role === 'sniper' && minDist < 420) {
         u.aiState = "Снайперская позиция";
       } else if (u.role === 'flanker' && minDist > 210) {
-        // Фланговый обход по краю карты!
         u.aiState = "Обходит с фланга";
         if (Math.random() < 0.004) triggerShout(u, 'flank');
         const flankTargetY = u.flankSide === -1 ? 110 : WORLD_H - 110;
@@ -1328,7 +1485,6 @@ function updateSimulation() {
         u.y += Math.sin(moveAng) * spd;
         u.moving = true;
       } else if (minDist > 175) {
-        // Тактика перебежек от укрытия к укрытию
         const cover = isNearNaturalCover(u);
         if (cover && !isBounding && minDist < 460) {
           u.aiState = "Ведёт огонь из-за укрытия";
@@ -1348,13 +1504,11 @@ function updateSimulation() {
       u.x += Math.cos(ang) * 0.85; u.y += Math.sin(ang) * 0.85; u.moving = true;
     }
 
-    // --- 6. СТРЕЛЬБА И ПРИМЕНЕНИЕ РПГ ---
     let rate = u.type === 'artillery' ? 190 : (u.type === 'vehicle' ? 14 : (u.role === 'sniper' ? u.faction.rate * 1.85 : u.faction.rate));
     const fb = flagBearers[u.side];
     if (fb && Math.hypot(fb.x - u.x, fb.y - u.y) < 260) rate *= 0.78;
     if (u.downed) rate *= 1.45;
 
-    // Выстрел гранатомётчика (РПГ) по технике или скоплению врагов
     if (u.type === 'infantry' && u.role === 'at' && !u.downed) {
       u.rpgCd--;
       if (u.rpgCd <= 0 && (target.type === 'vehicle' || target.type === 'artillery' || minDist < 420) && minDist < 620) {
@@ -1363,15 +1517,9 @@ function updateSimulation() {
         playShot('rpg');
         triggerShout(u, 'rpg');
         projectiles.push({
-          x: u.x + Math.cos(ang) * 14,
-          y: u.y + Math.sin(ang) * 14,
-          z: 12,
-          vx: Math.cos(ang) * 11,
-          vy: Math.sin(ang) * 11,
-          side: u.side,
-          kind: 'rpg',
-          dmg: 165,
-          life: 62
+          x: u.x + Math.cos(ang) * 14, y: u.y + Math.sin(ang) * 14, z: 12,
+          vx: Math.cos(ang) * 11, vy: Math.sin(ang) * 11,
+          side: u.side, kind: 'rpg', dmg: 165, life: 62
         });
       }
     }
@@ -1427,7 +1575,6 @@ function updateSimulation() {
     }
   }
 
-  // FPV-дроны камикадзе
   for (let i = drones.length - 1; i >= 0; i--) {
     const dr = drones[i];
     const enemies = dr.side === 1 ? s2Alive : s1Alive;
@@ -1455,7 +1602,6 @@ function updateSimulation() {
     if (smokeClouds[i].life <= 0) smokeClouds.splice(i, 1);
   }
 
-  // Пули, реактивные гранаты РПГ и снаряды
   for (let i = projectiles.length - 1; i >= 0; i--) {
     const p = projectiles[i];
     if (p.kind === 'shell' || p.kind === 'grenade') {
@@ -1474,12 +1620,10 @@ function updateSimulation() {
       p.life--;
       let hit = false;
 
-      // Дымовой след от реактивной гранаты РПГ
       if (p.kind === 'rpg' && frameCounter % 2 === 0) {
         particles.push({ x: p.x, y: p.y, z: p.z, vx: 0, vy: 0, vz: 0.3, r: 5, color: '#cbd5e1', life: 16 });
       }
 
-      // Сбитие FPV-дрона в воздухе
       for (let di = drones.length - 1; di >= 0; di--) {
         const dr = drones[di];
         if (dr.side === p.side) continue;
@@ -1504,7 +1648,6 @@ function updateSimulation() {
         }
       }
 
-      // Мешки с песком
       if (!hit && !p.antiAir) {
         for (let sb of sandbags) {
           if (sb.hp > 0 && Math.hypot(sb.x - p.x, sb.y - p.y) < 9) {
@@ -1517,7 +1660,6 @@ function updateSimulation() {
         }
       }
 
-      // Попадание по юнитам
       if (!hit && !p.antiAir) {
         for (let u of units) {
           if (!u.alive || u.side === p.side) continue;
@@ -1528,7 +1670,6 @@ function updateSimulation() {
               hit = true;
               break;
             }
-            // Бонус укрытия за деревом/камнем или в окопе
             const behindCover = isNearNaturalCover(u);
             if ((u.trenchSlot || behindCover) && Math.random() < 0.48 && p.kind === 'bullet') { hit = true; break; }
             applyAnatomyDamage(u, p.dmg, p.kind === 'cannon');
@@ -1675,6 +1816,12 @@ function renderBattle() {
     const p = worldToScreen(u.x, u.y, 0);
     const sc = p.scale;
 
+    // Корона/значок над погибшим бойцом, если он стал мемом!
+    if (!u.alive && u.memeData && u.memeData.tier === 'viral') {
+      ctx.font = `bold ${Math.max(11, Math.round(13 * sc))}px sans-serif`;
+      ctx.fillText('🔥', p.x - 7 * sc, p.y - 16 * sc);
+    }
+
     if (u.alive && u.invulnerable) {
       const pulse = 1 + Math.sin(frameCounter * 0.14 + u.id) * 0.12;
       const radX = (u.type === 'vehicle' ? 24 : 13) * sc * pulse;
@@ -1742,7 +1889,6 @@ function renderBattle() {
       ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(0, -17*sc, 3*sc, 0, Math.PI*2); ctx.fill();
     }
 
-    // Оружие в зависимости от роли (РПГ толще, у снайпера длиннее)
     if (u.alive && !u.isMedic) {
       ctx.strokeStyle = u.role === 'at' ? '#365314' : '#0f172a';
       ctx.lineWidth = (u.role === 'at' ? 3.4 : 2.2) * sc;
@@ -1753,17 +1899,18 @@ function renderBattle() {
 
     if (u.isFlag && u.alive) drawFlag(p.x, p.y - 10*sc, sc, u.faction.flag);
 
-    if (shoutsEnabled && u.alive && u.shoutTimer > 0 && cam.zoom >= 0.45) {
+    // Отрисовка криков И предсмертных фраз (даже если боец только что погиб!)
+    if (shoutsEnabled && u.shoutTimer > 0 && cam.zoom >= 0.42) {
       ctx.save();
       ctx.font = `bold ${Math.max(10, Math.round(11 * sc))}px sans-serif`;
       const tw = ctx.measureText(u.shoutText).width;
       const bx = p.x - tw / 2 - 6;
-      const by = p.y - (u.isFlag ? 52 : 36) * sc;
-      ctx.fillStyle = u.shoutIsPain ? 'rgba(153, 27, 27, 0.9)' : 'rgba(15, 23, 42, 0.88)';
-      ctx.strokeStyle = u.shoutIsPain ? '#f87171' : '#64748b';
-      ctx.lineWidth = 1;
+      const by = p.y - (!u.alive ? 24 : (u.isFlag ? 52 : 36)) * sc;
+      ctx.fillStyle = !u.alive ? 'rgba(131, 24, 67, 0.94)' : (u.shoutIsPain ? 'rgba(153, 27, 27, 0.9)' : 'rgba(15, 23, 42, 0.88)');
+      ctx.strokeStyle = !u.alive ? '#f472b6' : (u.shoutIsPain ? '#f87171' : '#64748b');
+      ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.roundRect(bx, by - 14, tw + 12, 18, 4); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#f8fafc';
+      ctx.fillStyle = !u.alive ? '#fef08a' : '#f8fafc';
       ctx.fillText(u.shoutText, bx + 6, by - 1);
       ctx.restore();
     }
@@ -1810,7 +1957,43 @@ function renderBattle() {
   updateInspector();
 }
 
-// --- РЕАЛИСТИЧНАЯ 3D BODYCAM + РУЧНОЕ УПРАВЛЕНИЕ ОТ 1-ГО ЛИЦА ---
+// --- ОКНО «МЕМЫ БОЯ» ---
+document.getElementById('btn-memes-board').onclick = () => {
+  const modal = document.getElementById('meme-modal');
+  const listEl = document.getElementById('meme-list');
+  listEl.innerHTML = '';
+
+  if (memeChronicle.length === 0) {
+    listEl.innerHTML = '<div style="color:#94a3b8;text-align:center;padding:24px;">Пока никто из пехотинцев не погиб. Подожди немного, и здесь появятся их предсмертные мемы!</div>';
+  } else {
+    memeChronicle.forEach(m => {
+      const card = document.createElement('div');
+      card.className = `meme-card ${m.tier}`;
+      card.innerHTML = `
+        <div>
+          <div style="font-weight:700;font-size:13px;">${m.statusTitle} — <span style="color:#38bdf8;">${m.viewsText}</span></div>
+          <div class="meme-quote">«${m.phrase}»</div>
+          <div class="meme-meta">Боец #${m.unitId} (${m.faction}) • Причина: ${m.cause}</div>
+          <div class="meme-meta" style="color:#cbd5e1;margin-top:2px;">${m.verdict}</div>
+        </div>
+        <button class="btn-red" style="flex-shrink:0;">🎥 3D Запись</button>
+      `;
+      card.querySelector('button').onclick = () => {
+        modal.style.display = 'none';
+        selectedUnit = m.unitRef;
+        openBodycamView(m.unitRef, false);
+      };
+      listEl.appendChild(card);
+    });
+  }
+  modal.style.display = 'flex';
+};
+
+document.getElementById('btn-close-memes').onclick = () => {
+  document.getElementById('meme-modal').style.display = 'none';
+};
+
+// --- РЕАЛИСТИЧНАЯ 3D BODYCAM ---
 let bodycamActive = false;
 let bodycamIsLive = false;
 let bodycamUnit = null;
@@ -1933,9 +2116,14 @@ function openBodycamView(unit, liveMode = false) {
       UNIT: #${me.id} (${me.gender === 'f' ? 'F' : 'M'}) | HP: ${Math.max(0, Math.ceil(me.hp))}/${me.maxHp}<br>
       BPM: ${bpm} | LENS: 140° WIDE | ${manualControl ? 'WASD — ХОДЬБА, ЛКМ — ОГОНЬ, G — ГРАНАТА' : 'OPTICS: 3D'}
     `;
-    document.getElementById('killcam-subtitle').textContent = bodycamIsLive
-      ? (me.alive ? `Прямая трансляция — ${bodycamUnit.faction.name}` : `Боец погиб: ${bodycamUnit.deathCause}`)
-      : `Запись последних секунд — ${bodycamUnit.deathCause}`;
+
+    // В субтитрах показываем предсмертную фразу и статус мема!
+    if (bodycamUnit.lastWords && (!me.alive || framesSinceDeath > 0 || !bodycamIsLive)) {
+      const mStatus = bodycamUnit.memeData ? ` (${bodycamUnit.memeData.statusTitle})` : '';
+      document.getElementById('killcam-subtitle').textContent = `🎤 «${bodycamUnit.lastWords}»${mStatus}`;
+    } else {
+      document.getElementById('killcam-subtitle').textContent = `Прямая трансляция — ${bodycamUnit.faction.name}`;
+    }
 
     if (signalLost) {
       kCtx.fillStyle = '#07090c'; kCtx.fillRect(0, 0, KW, KH);
@@ -1947,9 +2135,15 @@ function openBodycamView(unit, liveMode = false) {
         kCtx.fillRect(rx, ry, rw, rh);
       }
       kCtx.fillStyle = 'rgba(220, 38, 38, 0.9)'; kCtx.font = 'bold 26px Consolas, monospace'; kCtx.textAlign = 'center';
-      kCtx.fillText('NO SIGNAL // СВЯЗЬ С КАМЕРОЙ ПОТЕРЯНА', KW / 2, KH / 2 - 12);
-      kCtx.fillStyle = '#94a3b8'; kCtx.font = '15px Consolas, monospace';
-      kCtx.fillText(`[ БОЕЦ #${bodycamUnit.id} — ${bodycamUnit.deathCause.toUpperCase()} ]`, KW / 2, KH / 2 + 20);
+      kCtx.fillText('NO SIGNAL // СВЯЗЬ С КАМЕРОЙ ПОТЕРЯНА', KW / 2, KH / 2 - 22);
+      if (bodycamUnit.memeData) {
+        kCtx.fillStyle = '#fef08a';
+        kCtx.font = 'bold 18px Consolas, monospace';
+        kCtx.fillText(`«${bodycamUnit.lastWords}»`, KW / 2, KH / 2 + 12);
+        kCtx.fillStyle = '#f472b6';
+        kCtx.font = '15px Consolas, monospace';
+        kCtx.fillText(`${bodycamUnit.memeData.statusTitle} — ${bodycamUnit.memeData.viewsText}`, KW / 2, KH / 2 + 40);
+      }
       kCtx.textAlign = 'left';
       bodycamAnimId = requestAnimationFrame(renderBodycamFrame);
       return;
@@ -2163,7 +2357,7 @@ function openBodycamView(unit, liveMode = false) {
         });
       }
 
-      if (ou.shout && ou.alive && dist < 480) {
+      if (ou.shout && dist < 480) {
         const headScreen = project3DPoint(ou.x, ou.y, 23);
         if (headScreen) shouts3D.push({ text: ou.shout, x: headScreen.x, y: headScreen.y, depth: headScreen.depth });
       }
@@ -2361,8 +2555,20 @@ function updateInspector() {
     (u.retreating ? '<span style="color:#f59e0b">Отступает</span>' :
     (u.downed ? '<span style="color:#f59e0b">Ранен(а) / ведёт огонь лёжа</span>' : '<span style="color:#22c55e">В строю</span>')));
 
+  let memeHtml = '';
+  if (!u.alive && u.memeData) {
+    const m = u.memeData;
+    memeHtml = `
+      <div class="meme-box ${m.tier === 'flop' ? 'flop' : ''}">
+        <div><strong>${m.statusTitle}</strong> (${m.viewsText})</div>
+        <div style="color:#fef08a;font-weight:600;margin-top:2px;">«${m.phrase}»</div>
+        <div style="font-size:10px;margin-top:2px;">${m.verdict}</div>
+      </div>
+    `;
+  }
+
   let woundsHtml = u.wounds.length === 0 ? '<div style="color:#9ca3af;margin-top:4px;">Повреждений нет</div>' :
-    '<div style="margin-top:4px;">' + u.wounds.slice(-6).map(w =>
+    '<div style="margin-top:4px;">' + u.wounds.slice(-5).map(w =>
       `<span class="${w.includes('санитар') ? 'heal-tag' : 'wound-tag'}">${w}</span>`
     ).join('') + '</div>';
 
@@ -2371,6 +2577,7 @@ function updateInspector() {
     <div>Статус: ${statusText}</div>
     <div>Здоровье: <strong>${u.invulnerable ? '∞' : Math.ceil(u.hp)} / ${u.maxHp}</strong></div>
     <div><span class="ai-badge">🧠 ИИ: ${u.aiState || 'В бою'}</span></div>
+    ${memeHtml}
     ${woundsHtml}
   `;
 
