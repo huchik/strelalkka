@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<title>Тактический Симулятор Сражений v5.0 — Настоящий 3D Киллкам</title>
+<title>Тактический Симулятор Сражений v5.1 — Исправленный 3D Киллкам</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
   body {
@@ -436,7 +436,6 @@ function playCameraImpactSound() {
   if (!soundEnabled) return;
   initAudio();
   const now = audioCtx.currentTime;
-  // Глухой удар о землю + треск микрофона
   const osc = audioCtx.createOscillator();
   const gain = audioCtx.createGain();
   osc.type = 'sine';
@@ -1182,7 +1181,7 @@ function renderBattle() {
   updateInspector();
 }
 
-// --- НАСТОЯЩИЙ 3D-ДВИЖОК С ПОЛИГОННЫМИ МОДЕЛЯМИ СОЛДАТ И ФИЗИКОЙ КАМЕРЫ ---
+// --- ИСПРАВЛЕННЫЙ 3D-КИЛЛКАМ С ЕДИНОЙ МАТЕМАТИКОЙ ПРОЕКЦИИ ---
 let killcamActive = false;
 let killcamAnimId = null;
 
@@ -1213,9 +1212,7 @@ function startFirstPersonKillcam(unit) {
   let frameIdx = 0;
   let tick = 0;
   let impactPlayed = false;
-  let fallDoneFrames = 0;
 
-  // Находим последний живой кадр бойца, чтобы зафиксировать точку смерти
   let deathFrameIndex = frames.findIndex(s => {
     const u = s.units.find(x => x.id === unit.id);
     return u && !u.alive;
@@ -1226,7 +1223,6 @@ function startFirstPersonKillcam(unit) {
     frameIdx = 0;
     tick = 0;
     impactPlayed = false;
-    fallDoneFrames = 0;
     document.getElementById('killcam-title').innerHTML = `<span class="rec-dot">●</span> BODYCAM #${unit.id} — ЗАПИСЬ ИДЁТ`;
   }
   playReplay();
@@ -1242,11 +1238,10 @@ function startFirstPersonKillcam(unit) {
     const me = snap.units.find(u => u.id === unit.id) || snap.units[0];
     if (!me) return;
 
-    // Фаза падения камеры после смертельного попадания
     const framesSinceDeath = Math.max(0, frameIdx - deathFrameIndex);
-    const fallT = Math.min(1, framesSinceDeath / 14); // 14 шагов падения камеры на землю
+    const fallT = Math.min(1, framesSinceDeath / 14);
     const isCameraOnGround = framesSinceDeath >= 14;
-    const signalLost = framesSinceDeath >= 26;
+    const signalLost = framesSinceDeath >= 28;
 
     if (isCameraOnGround && !impactPlayed) {
       impactPlayed = true;
@@ -1254,11 +1249,9 @@ function startFirstPersonKillcam(unit) {
       document.getElementById('killcam-title').innerHTML = `<span style="color:#ef4444">■</span> BODYCAM #${unit.id} — СИГНАЛ ПРЕРВАН (БОЕЦ ПОГИБ)`;
     }
 
-    // Если запись полностью оборвалась — экран помех и обрыва сигнала
     if (signalLost) {
       kCtx.fillStyle = '#090b0e';
       kCtx.fillRect(0, 0, KW, KH);
-      // Помехи
       for (let i = 0; i < 450; i++) {
         const rx = Math.random() * KW;
         const ry = Math.random() * KH;
@@ -1268,7 +1261,7 @@ function startFirstPersonKillcam(unit) {
         kCtx.fillStyle = `rgb(${v},${v},${v})`;
         kCtx.fillRect(rx, ry, rw, rh);
       }
-      kCtx.fillStyle = 'rgba(220, 38, 38, 0.85)';
+      kCtx.fillStyle = 'rgba(220, 38, 38, 0.88)';
       kCtx.font = 'bold 26px monospace';
       kCtx.textAlign = 'center';
       kCtx.fillText('NO SIGNAL // ЗАПИСЬ КАМЕРЫ ОБОРВАНА', KW / 2, KH / 2 - 12);
@@ -1281,71 +1274,68 @@ function startFirstPersonKillcam(unit) {
     }
 
     // --- ФИЗИКА ПОЛОЖЕНИЯ И УГЛОВ НАШЛЕМНОЙ КАМЕРЫ ---
-    const walkBob = (me.moving && framesSinceDeath === 0) ? Math.sin(tick * 0.45) * 0.9 : 0;
-    const walkSway = (me.moving && framesSinceDeath === 0) ? Math.cos(tick * 0.22) * 0.025 : 0;
+    const walkBob = (me.moving && framesSinceDeath === 0) ? Math.sin(tick * 0.45) * 0.85 : 0;
+    const walkSway = (me.moving && framesSinceDeath === 0) ? Math.cos(tick * 0.22) * 0.022 : 0;
 
-    // Отскок камеры при ударе о землю
     let bounceZ = 0;
-    if (fallT > 0.75 && fallT < 1) {
-      bounceZ = Math.sin(((fallT - 0.75) / 0.25) * Math.PI) * 1.4;
+    if (fallT > 0.72 && fallT < 1) {
+      bounceZ = Math.sin(((fallT - 0.72) / 0.28) * Math.PI) * 1.1;
     }
 
     const baseEyeH = me.downed ? 7.5 : 16.5;
-    // Падаем с высоты 16.5 до 1.8 (высота каски, лежащей на земле боком)
-    const camZ = baseEyeH * (1 - fallT * fallT) + 1.8 * (fallT * fallT) + walkBob + bounceZ;
+    // Камера падает на землю до высоты 1.3 (никогда не улетает вверх!)
+    const camZ = baseEyeH * (1 - fallT * fallT) + 1.3 * (fallT * fallT) + walkBob + bounceZ;
 
-    // При падении голова заваливается набок (roll до 78 градусов) и смотрит чуть вверх/вбок (pitch)
     const fallSideDir = (unit.id % 2 === 0 ? 1 : -1);
-    const camRoll = walkSway + fallSideDir * (fallT * 1.32);
-    const camPitch = -0.04 + (fallT * 0.26); // Камера задирается к небу/горизонту лёжа на боку
-    const camYaw = me.angle + fallSideDir * (fallT * 0.42);
+    const camRoll = walkSway + fallSideDir * (fallT * 1.35);
+    // При падении взгляд чуть опускается к земле (-0.06 -> -0.14), а затем слегка задирается к горизонту (-0.02), но остаётся привязанным к земле!
+    const camPitch = -0.06 - Math.sin(fallT * Math.PI) * 0.14 + fallT * 0.05;
+    const camYaw = me.angle + fallSideDir * (fallT * 0.35);
 
-    const cosYaw = Math.cos(-camYaw);
-    const sinYaw = Math.sin(-camYaw);
+    const cosYaw = Math.cos(camYaw);
+    const sinYaw = Math.sin(camYaw);
     const cosPitch = Math.cos(camPitch);
     const sinPitch = Math.sin(camPitch);
-    const fov = KW * 0.78;
+    const fov = KW * 0.75;
 
-    // Функция 3D-проекции произвольной точки мира (wx, wy, wz) в экранные координаты камеры
+    // ЕДИНАЯ ФУНКЦИЯ 3D-ПРОЕКЦИИ:
+    // Вектор взгляда в горизонтальной плоскости: forward = (cosYaw, sinYaw)
+    // Вектор вправо в горизонтальной плоскости: right = (-sinYaw, cosYaw)
     function project3DPoint(wx, wy, wz) {
       const dx = wx - me.x;
       const dy = wy - me.y;
       const dz = wz - camZ;
 
-      // Поворот по рысканию (Yaw)
-      const x1 = dx * cosYaw - dy * sinYaw;   // глубина вперёд
-      const y1 = dx * sinYaw + dy * cosYaw;   // смещение вправо
-      const z1 = dz;                          // высота вверх
+      const forward = dx * cosYaw + dy * sinYaw;
+      const right = -dx * sinYaw + dy * cosYaw;
 
-      // Поворот по тангажу (Pitch)
-      const depth = x1 * cosPitch - z1 * sinPitch;
-      const up = x1 * sinPitch + z1 * cosPitch;
+      // Поворот по тангажу (camPitch > 0 — взгляд вверх, camPitch < 0 — взгляд вниз к земле)
+      const depth = forward * cosPitch + dz * sinPitch;
+      const up = -forward * sinPitch + dz * cosPitch;
 
-      if (depth <= 1.5) return null;
-      const sx = KW / 2 + (y1 / depth) * fov;
+      if (depth <= 1.2) return null;
+      const sx = KW / 2 + (right / depth) * fov;
       const sy = KH / 2 - (up / depth) * fov;
       return { x: sx, y: sy, depth };
     }
 
-    // Поворот локальной точки модели солдата (lx вперёд, ly вправо, lz вверх) в мировые координаты
+    // Преобразование локальных координат модели (lx вперёд, ly вправо, lz вверх) в мировые
     function localToWorld(ox, oy, oz, ang, lx, ly, lz, tiltAngle = 0) {
-      // Если солдат упал (tiltAngle != 0), наклоняем его тело на бок
-      let tx = lx;
-      let ty = ly * Math.cos(tiltAngle) - lz * Math.sin(tiltAngle);
-      let tz = ly * Math.sin(tiltAngle) + lz * Math.cos(tiltAngle);
+      const ty = ly * Math.cos(tiltAngle) - lz * Math.sin(tiltAngle);
+      const tz = ly * Math.sin(tiltAngle) + lz * Math.cos(tiltAngle);
       const ca = Math.cos(ang);
       const sa = Math.sin(ang);
+      // forward = (ca, sa), right = (-sa, ca)
       return {
-        x: ox + tx * ca - ty * sa,
-        y: oy + tx * sa + ty * ca,
+        x: ox + lx * ca - ty * sa,
+        y: oy + lx * sa + ty * ca,
         z: oz + tz
       };
     }
 
-    // Список 3D-полигонов для сортировки художником (Painter's Algorithm)
     const polyList = [];
 
-    function pushQuad3D(p1, p2, p3, p4, color, strokeColor = null) {
+    function pushQuad3D(p1, p2, p3, p4, color) {
       const s1 = project3DPoint(p1.x, p1.y, p1.z);
       const s2 = project3DPoint(p2.x, p2.y, p2.z);
       const s3 = project3DPoint(p3.x, p3.y, p3.z);
@@ -1356,12 +1346,10 @@ function startFirstPersonKillcam(unit) {
       polyList.push({
         depth: avgDepth,
         pts: [s1, s2, s3, s4],
-        color,
-        strokeColor
+        color
       });
     }
 
-    // Построитель объёмного 3D-параллелепипеда (Box) с 5 видимыми гранями
     function addOrientedBox3D(ox, oy, oz, ang, tilt, x0, x1, y0, y1, z0, z1, baseColor) {
       const v000 = localToWorld(ox, oy, oz, ang, x0, y0, z0, tilt);
       const v100 = localToWorld(ox, oy, oz, ang, x1, y0, z0, tilt);
@@ -1373,41 +1361,39 @@ function startFirstPersonKillcam(unit) {
       const v111 = localToWorld(ox, oy, oz, ang, x1, y1, z1, tilt);
       const v011 = localToWorld(ox, oy, oz, ang, x0, y1, z1, tilt);
 
-      // Верхняя грань (освещена лучше)
       pushQuad3D(v001, v101, v111, v011, shadeHex(baseColor, 1.18));
-      // Передняя и задняя грани
       pushQuad3D(v100, v110, v111, v101, shadeHex(baseColor, 0.92));
       pushQuad3D(v010, v000, v001, v011, shadeHex(baseColor, 0.85));
-      // Левая и правая боковые грани
       pushQuad3D(v000, v100, v101, v001, shadeHex(baseColor, 0.78));
       pushQuad3D(v110, v010, v011, v111, shadeHex(baseColor, 1.02));
     }
 
-    // 1. РЕНДЕР НЕБА И ЗЕМЛИ С УЧЁТОМ НАКЛОНА КАМЕРЫ (ROLL / PITCH)
+    // 1. РЕНДЕР НЕБА И ЗЕМЛИ (ЛИНИЯ ГОРИЗОНТА СТРОГО СОВПАДАЕТ С ПРОЕКЦИЕЙ ЗЕМЛИ!)
     kCtx.save();
     kCtx.translate(KW / 2, KH / 2);
     kCtx.rotate(camRoll);
     kCtx.translate(-KW / 2, -KH / 2);
 
-    const horizonOffset = Math.tan(camPitch) * fov;
-    const horizonY = KH / 2 + horizonOffset;
+    // Точка на уровне земли далеко впереди по курсу камеры
+    const farGround = project3DPoint(me.x + cosYaw * 1500, me.y + sinYaw * 1500, 0);
+    const horizonY = farGround ? farGround.y : (KH / 2 + Math.tan(camPitch) * fov);
 
     const skyGrad = kCtx.createLinearGradient(0, -KH, 0, horizonY);
     skyGrad.addColorStop(0, '#0f172a');
     skyGrad.addColorStop(0.65, '#334155');
     skyGrad.addColorStop(1, '#64748b');
     kCtx.fillStyle = skyGrad;
-    kCtx.fillRect(-KW, -KH, KW * 3, horizonY + KH);
+    kCtx.fillRect(-KW * 1.5, -KH * 1.5, KW * 4, horizonY + KH * 1.5);
 
-    const groundGrad = kCtx.createLinearGradient(0, horizonY, 0, KH * 2);
+    const groundGrad = kCtx.createLinearGradient(0, horizonY, 0, KH * 2.5);
     groundGrad.addColorStop(0, '#1e3317');
-    groundGrad.addColorStop(0.4, '#162611');
+    groundGrad.addColorStop(0.35, '#162611');
     groundGrad.addColorStop(1, '#0b1408');
     kCtx.fillStyle = groundGrad;
-    kCtx.fillRect(-KW, horizonY, KW * 3, KH * 2);
+    kCtx.fillRect(-KW * 1.5, horizonY, KW * 4, KH * 3);
 
-    // Сетка/полосы рельефа на земле для ощущения скорости и 3D-пространства
-    kCtx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+    // Сетка на земле (z = 0)
+    kCtx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
     kCtx.lineWidth = 1;
     const startGridX = Math.floor((me.x - 900) / 120) * 120;
     const startGridY = Math.floor((me.y - 900) / 120) * 120;
@@ -1422,23 +1408,23 @@ function startFirstPersonKillcam(unit) {
       if (a && b) { kCtx.beginPath(); kCtx.moveTo(a.x, a.y); kCtx.lineTo(b.x, b.y); kCtx.stroke(); }
     }
 
-    // 2. ОБЪЁМНЫЕ 3D-ТРАНШЕИ И БРУСТВЕРЫ
+    // 2. ОБЪЁМНЫЕ 3D-ТРАНШЕИ И БРУСТВЕРЫ (СТРОГО НА ЗЕМЛЕ z = 0)
     for (let tr of trenches) {
       if (Math.abs(tr.x - me.x) > 1200) continue;
       addOrientedBox3D(tr.x, tr.y + tr.h / 2, 0, 0, 0, -14, -7, -tr.h / 2, tr.h / 2, 0, 4.5, '#3b2818');
       addOrientedBox3D(tr.x, tr.y + tr.h / 2, 0, 0, 0, 7, 14, -tr.h / 2, tr.h / 2, 0, 4.5, '#3b2818');
-      addOrientedBox3D(tr.x, tr.y + tr.h / 2, 0, 0, 0, -7, 7, -tr.h / 2, tr.h / 2, 0, 0.4, '#120c07');
+      addOrientedBox3D(tr.x, tr.y + tr.h / 2, 0, 0, 0, -7, 7, -tr.h / 2, tr.h / 2, 0, 0.3, '#120c07');
     }
 
-    // 3. ВОРОНКИ И СЛЕДЫ КРОВИ НА ЗЕМЛЕ
+    // 3. ВОРОНКИ И СЛЕДЫ КРОВИ (z = 0.05)
     for (let d of snap.decals) {
       if (Math.hypot(d.x - me.x, d.y - me.y) > 900) continue;
       const r = d.r;
       pushQuad3D(
-        { x: d.x - r, y: d.y - r, z: 0.1 },
-        { x: d.x + r, y: d.y - r, z: 0.1 },
-        { x: d.x + r, y: d.y + r, z: 0.1 },
-        { x: d.x - r, y: d.y + r, z: 0.1 },
+        { x: d.x - r, y: d.y - r, z: 0.05 },
+        { x: d.x + r, y: d.y - r, z: 0.05 },
+        { x: d.x + r, y: d.y + r, z: 0.05 },
+        { x: d.x - r, y: d.y + r, z: 0.05 },
         d.isCrater ? 'rgba(15,15,15,0.85)' : 'rgba(125,12,12,0.75)'
       );
     }
@@ -1454,75 +1440,63 @@ function startFirstPersonKillcam(unit) {
       if (ou.type === 'vehicle') {
         const hullCol = ou.alive ? ou.bodyColor : '#1e293b';
         const turCol = ou.alive ? ou.helmColor : '#0f172a';
-        // Гусеницы
         addOrientedBox3D(ou.x, ou.y, 0, ou.angle, 0, -22, 22, -14, -9, 0, 6, '#111827');
         addOrientedBox3D(ou.x, ou.y, 0, ou.angle, 0, -22, 22, 9, 14, 0, 6, '#111827');
-        // Бронекорпус
         addOrientedBox3D(ou.x, ou.y, 0, ou.angle, 0, -20, 20, -11, 11, 4, 13, hullCol);
-        // Башня
         addOrientedBox3D(ou.x, ou.y, 0, ou.angle, 0, -9, 9, -7, 7, 13, 19, turCol);
-        // Ствол автопушки
         addOrientedBox3D(ou.x, ou.y, 0, ou.angle, 0, 9, 28, -1.2, 1.2, 15, 17, '#0f172a');
         continue;
       }
 
       if (ou.type === 'artillery') {
-        // Колёса и лафет
         addOrientedBox3D(ou.x, ou.y, 0, ou.angle, 0, -14, 8, -9, -6, 0, 7, '#451a03');
         addOrientedBox3D(ou.x, ou.y, 0, ou.angle, 0, -14, 8, 6, 9, 0, 7, '#451a03');
-        // Ствол гаубицы
         addOrientedBox3D(ou.x, ou.y, 0, ou.angle, 0, -10, 22, -2, 2, 6, 10, '#334155');
         continue;
       }
 
-      // --- 3D-МОДЕЛЬ СОЛДАТА (НОГИ, ТОРС, РУКИ, ВИНТОВКА, ГОЛОВА, КАСКА, ФЛАГ) ---
+      // 3D-модель солдата (стоит сапогами ровно на z = 0; если мёртв — лежит на z = 2.5)
       const tilt = !ou.alive ? (ou.side === 1 ? -Math.PI / 2 : Math.PI / 2) : (ou.downed ? -0.95 : 0);
+      const baseOz = !ou.alive ? 2.6 : 0;
       const stride = (ou.alive && ou.moving) ? Math.sin(snap.tick * 0.35 + ou.id) * 2.5 : 0;
       const bState = ou.bodyState || { head: 'ok', lArm: 'ok', rArm: 'ok', lLeg: 'ok', rLeg: 'ok' };
 
-      // Левая и правая ноги (объёмные сапоги и штанины)
       if (bState.lLeg !== 'severed') {
-        addOrientedBox3D(ou.x, ou.y, 0, ou.angle, tilt, -1.8 + stride, 1.8 + stride, -3.6, -0.6, 0, 7.5, ou.helmColor);
+        addOrientedBox3D(ou.x, ou.y, baseOz, ou.angle, tilt, -1.8 + stride, 1.8 + stride, -3.6, -0.6, 0, 7.5, ou.helmColor);
       }
       if (bState.rLeg !== 'severed') {
-        addOrientedBox3D(ou.x, ou.y, 0, ou.angle, tilt, -1.8 - stride, 1.8 - stride, 0.6, 3.6, 0, 7.5, ou.helmColor);
+        addOrientedBox3D(ou.x, ou.y, baseOz, ou.angle, tilt, -1.8 - stride, 1.8 - stride, 0.6, 3.6, 0, 7.5, ou.helmColor);
       }
 
-      // Объёмный торс (китель / бронежилет)
-      addOrientedBox3D(ou.x, ou.y, 0, ou.angle, tilt, -2.6, 2.6, -4.2, 4.2, 7.5, 15.2, ou.bodyColor);
+      addOrientedBox3D(ou.x, ou.y, baseOz, ou.angle, tilt, -2.6, 2.6, -4.2, 4.2, 7.5, 15.2, ou.bodyColor);
 
-      // Знак санитара или опознавательная повязка на груди/плече
       if (ou.isMedic) {
-        addOrientedBox3D(ou.x, ou.y, 0, ou.angle, tilt, 2.5, 2.9, -2.2, 2.2, 9.5, 13.5, '#ffffff');
+        addOrientedBox3D(ou.x, ou.y, baseOz, ou.angle, tilt, 2.5, 2.9, -2.2, 2.2, 9.5, 13.5, '#ffffff');
       } else {
-        addOrientedBox3D(ou.x, ou.y, 0, ou.angle, tilt, 2.5, 2.8, -3.5, 3.5, 10.5, 12.2, ou.stripe);
+        addOrientedBox3D(ou.x, ou.y, baseOz, ou.angle, tilt, 2.5, 2.8, -3.5, 3.5, 10.5, 12.2, ou.stripe);
       }
 
-      // Руки
       if (bState.lArm !== 'severed') {
-        addOrientedBox3D(ou.x, ou.y, 0, ou.angle, tilt, -1.2, 4.5, -5.8, -4.2, 9.5, 14.5, ou.bodyColor);
+        addOrientedBox3D(ou.x, ou.y, baseOz, ou.angle, tilt, -1.2, 4.5, -5.8, -4.2, 9.5, 14.5, ou.bodyColor);
       }
       if (bState.rArm !== 'severed') {
-        addOrientedBox3D(ou.x, ou.y, 0, ou.angle, tilt, -1.2, 5.2, 4.2, 5.8, 9.5, 14.5, ou.bodyColor);
+        addOrientedBox3D(ou.x, ou.y, baseOz, ou.angle, tilt, -1.2, 5.2, 4.2, 5.8, 9.5, 14.5, ou.bodyColor);
       }
 
-      // 3D-Автомат / винтовка в руках
       if (ou.alive && !ou.isMedic) {
-        addOrientedBox3D(ou.x, ou.y, 0, ou.angle, tilt, 1.5, 12.5, -0.8, 0.8, 11.2, 12.4, '#111827');
+        addOrientedBox3D(ou.x, ou.y, baseOz, ou.angle, tilt, 1.5, 12.5, -0.8, 0.8, 11.2, 12.4, '#111827');
         if (ou.shootFlash > 0) {
-          addOrientedBox3D(ou.x, ou.y, 0, ou.angle, tilt, 12.5, 16.5, -1.6, 1.6, 10.5, 13.1, '#facc15');
+          addOrientedBox3D(ou.x, ou.y, baseOz, ou.angle, tilt, 12.5, 16.5, -1.6, 1.6, 10.5, 13.1, '#facc15');
         }
       }
 
-      // Объёмная 3D-голова и каска
       if (bState.head !== 'severed') {
-        addOrientedBox3D(ou.x, ou.y, 0, ou.angle, tilt, -2.2, 2.2, -2.2, 2.2, 15.2, 18.8, '#f3cfa4');
-        addOrientedBox3D(ou.x, ou.y, 0, ou.angle, tilt, -2.6, 2.6, -2.6, 2.6, 17.6, 19.8, ou.helmColor);
+        addOrientedBox3D(ou.x, ou.y, baseOz, ou.angle, tilt, -2.2, 2.2, -2.2, 2.2, 15.2, 18.8, '#f3cfa4');
+        addOrientedBox3D(ou.x, ou.y, baseOz, ou.angle, tilt, -2.6, 2.6, -2.6, 2.6, 17.6, 19.8, ou.helmColor);
       } else {
-        addOrientedBox3D(ou.x, ou.y, 0, ou.angle, tilt, -1.8, 1.8, -1.8, 1.8, 15.2, 16.4, '#dc2626');
+        addOrientedBox3D(ou.x, ou.y, baseOz, ou.angle, tilt, -1.8, 1.8, -1.8, 1.8, 15.2, 16.4, '#dc2626');
       }
 
-      // 3D-древко и полотнище флага у знаменосца
       if (ou.isFlag && ou.alive) {
         addOrientedBox3D(ou.x, ou.y, 0, ou.angle, 0, 2.5, 3.5, 4.5, 5.5, 0, 34, '#78350f');
         const wave = Math.sin(snap.tick * 0.25) * 1.5;
@@ -1564,10 +1538,9 @@ function startFirstPersonKillcam(unit) {
       const dist = Math.hypot(pt.x - me.x, pt.y - me.y);
       if (dist > 1300) continue;
       const r = pt.r * 0.7;
-      addOrientedBox3D(pt.x, pt.y, pt.z, 0.5, 0.3, -r, r, -r, r, -r, r, pt.color);
+      addOrientedBox3D(pt.x, pt.y, Math.max(r, pt.z), 0.5, 0.3, -r, r, -r, r, -r, r, pt.color);
     }
 
-    // Сортируем все полигоны от дальних к ближним и отрисовываем
     polyList.sort((a, b) => b.depth - a.depth);
     for (let item of polyList) {
       if (item.isLine) {
@@ -1589,7 +1562,6 @@ function startFirstPersonKillcam(unit) {
       }
     }
 
-    // Выкрики солдат поверх 3D-сцен
     shouts3D.sort((a, b) => b.depth - a.depth);
     for (let sh of shouts3D) {
       const fSize = Math.max(11, Math.min(20, Math.round(4200 / sh.depth)));
@@ -1601,12 +1573,11 @@ function startFirstPersonKillcam(unit) {
       kCtx.fillText(sh.text, sh.x - tw / 2, sh.y);
     }
 
-    // Оружие бойца от первого лица (пока не упал)
+    // Оружие бойца от первого лица
     if (framesSinceDeath < 5) {
       const gunDrop = framesSinceDeath * 35;
       const gunBobX = walkSway * 220;
       const gunBobY = walkBob * 8;
-      // Ствол и ствольная коробка от 1-го лица
       kCtx.fillStyle = '#1e293b';
       kCtx.beginPath();
       kCtx.moveTo(KW * 0.56 + gunBobX, KH + 20 + gunDrop);
@@ -1615,11 +1586,9 @@ function startFirstPersonKillcam(unit) {
       kCtx.lineTo(KW * 0.64 + gunBobX, KH + 20 + gunDrop);
       kCtx.fill();
 
-      // Прицельная мушка
       kCtx.fillStyle = '#0f172a';
       kCtx.fillRect(KW * 0.527 + gunBobX, KH * 0.665 + gunBobY + gunDrop, 5, 16);
 
-      // Вспышка собственного выстрела
       if (me.shootFlash > 0) {
         kCtx.fillStyle = 'rgba(250, 204, 21, 0.85)';
         kCtx.beginPath();
@@ -1630,7 +1599,6 @@ function startFirstPersonKillcam(unit) {
 
     kCtx.restore();
 
-    // Виньетка нашлемной камеры + кровь при ранении/смерти
     const gradVig = kCtx.createRadialGradient(KW / 2, KH / 2, KW * 0.32, KW / 2, KH / 2, KW * 0.68);
     gradVig.addColorStop(0, 'rgba(0,0,0,0)');
     gradVig.addColorStop(1, 'rgba(0,0,0,0.58)');
@@ -1642,7 +1610,6 @@ function startFirstPersonKillcam(unit) {
       kCtx.fillRect(0, 0, KW, KH);
     }
 
-    // Скорость воспроизведения (до смерти 1x, в момент попадания и падения — кинематографичное замедление)
     tick++;
     const stepDelay = framesSinceDeath > 0 ? 3 : 2;
     if (tick % stepDelay === 0) {
