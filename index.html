@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<title>Тактический Симулятор Сражений v6.6 — Неуязвимость</title>
+<title>Тактический Симулятор Сражений v6.7 — Безопасный конвой пленных</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
   body {
@@ -517,6 +517,16 @@ let frameCounter = 0;
 let worldHistory = [];
 const MAX_HISTORY = 115;
 
+// Проверка: защищён ли юнит от огня стороны shooterSide из-за конвоя пленного
+function isProtectedConvoyForSide(u, shooterSide) {
+  if (!u || !u.alive) return false;
+  // 1. Сам пленный (своим нельзя стрелять по своему пленному)
+  if (u.captured && u.side === shooterSide) return true;
+  // 2. Конвоир, который несёт пленного армии shooterSide (свои не стреляют по тому, кто несёт их солдата в плен)
+  if (u.carryingUnit && u.carryingUnit.alive && u.carryingUnit.side === shooterSide) return true;
+  return false;
+}
+
 function setUnitInvulnerable(u, state) {
   if (!u || !u.alive) return;
   u.invulnerable = state;
@@ -787,7 +797,6 @@ function applyInterrogationAction(interrogator, prisoner) {
 
 function applyAnatomyDamage(u, dmg, isExplosive = false) {
   if (u.invulnerable) {
-    // Визуальная вспышка отражения урона щитом
     if (Math.random() < 0.35) {
       particles.push({
         x: u.x + (Math.random() - 0.5) * 10,
@@ -896,7 +905,7 @@ function applyAnatomyDamage(u, dmg, isExplosive = false) {
   }
 }
 
-function explodeAt(x, y, radius, maxDmg) {
+function explodeAt(x, y, radius, maxDmg, attackerSide = 0) {
   playExplosion();
   decals.push({ x, y, r: radius * 0.85, isCrater: true, alpha: 0.85 });
   for (let i = 0; i < 16; i++) {
@@ -912,6 +921,8 @@ function explodeAt(x, y, radius, maxDmg) {
   }
   units.forEach(u => {
     if (!u.alive) return;
+    // Не наносим осколочный урон конвоиру, несущему нашего пленного, и самому пленному от своих снарядов
+    if (attackerSide && isProtectedConvoyForSide(u, attackerSide)) return;
     const d = Math.hypot(u.x - x, u.y - y);
     if (d <= radius) {
       const dmg = maxDmg * (1 - d / (radius * 1.15));
@@ -1116,7 +1127,8 @@ function updateSimulation() {
     let target = null;
     let minDist = Infinity;
     for (let e of enemies) {
-      if (e.captured) continue;
+      // Свои не выбирают целью пленного и того, кто несёт их товарища в плен!
+      if (isProtectedConvoyForSide(e, u.side)) continue;
       const d = Math.hypot(e.x - u.x, e.y - u.y);
       if (d < minDist) { minDist = d; target = e; }
     }
@@ -1215,7 +1227,7 @@ function updateSimulation() {
       p.y = p.startY + (p.ty - p.startY) * p.progress;
       p.z = Math.sin(p.progress * Math.PI) * (p.kind === 'shell' ? 190 : 55);
       if (p.progress >= 1) {
-        explodeAt(p.tx, p.ty, p.kind === 'shell' ? 75 : 46, p.kind === 'shell' ? 130 : 85);
+        explodeAt(p.tx, p.ty, p.kind === 'shell' ? 75 : 46, p.kind === 'shell' ? 130 : 85, p.side);
         projectiles.splice(i, 1);
       }
     } else {
@@ -1223,6 +1235,8 @@ function updateSimulation() {
       let hit = false;
       for (let u of units) {
         if (!u.alive || u.side === p.side) continue;
+        // Шальные пули армии пленного не поражают конвоира, несущего их бойца, и самого пленного
+        if (isProtectedConvoyForSide(u, p.side)) continue;
         const hitR = u.type === 'vehicle' ? 20 : 10;
         if (Math.hypot(u.x - p.x, u.y - p.y) <= hitR) {
           if (u.trenchSlot && Math.random() < 0.48 && p.kind === 'bullet') { hit = true; break; }
@@ -1343,7 +1357,6 @@ function renderBattle() {
     const p = worldToScreen(u.x, u.y, 0);
     const sc = p.scale;
 
-    // Аура неуязвимости под юнитом
     if (u.alive && u.invulnerable) {
       const pulse = 1 + Math.sin(frameCounter * 0.14 + u.id) * 0.12;
       const radX = (u.type === 'vehicle' ? 24 : 13) * sc * pulse;
@@ -1871,7 +1884,7 @@ function updateInspector() {
     (u.invulnerable ? '<span style="color:#38bdf8;font-weight:bold;">Неуязвим (Режим Бога)</span>' :
     (u.inInterrogation ? '<span style="color:#ef4444">На допросе в тылу врага</span>' :
     (u.captured ? '<span style="color:#f59e0b">Схвачен — тащат на допрос!</span>' :
-    (u.carryingUnit ? `<span style="color:#38bdf8">Утаскивает пленного #${u.carryingUnit.id}</span>` :
+    (u.carryingUnit ? `<span style="color:#38bdf8">Утаскивает пленного #${u.carryingUnit.id} (под защитой конвоя)</span>` :
     (u.retreating ? '<span style="color:#f59e0b">Отступает</span>' :
     (u.downed ? '<span style="color:#f59e0b">Ранен / ведёт огонь лёжа</span>' : '<span style="color:#22c55e">В строю</span>'))))));
 
@@ -1887,7 +1900,6 @@ function updateInspector() {
     ${woundsHtml}
   `;
 
-  // Кнопка выдачи/снятия неуязвимости для любого живого юнита
   const invBtn = document.getElementById('btn-invuln');
   if (u.alive) {
     invBtn.style.display = 'block';
@@ -1906,7 +1918,6 @@ function updateInspector() {
     invBtn.style.display = 'none';
   }
 
-  // Кнопка принудительного захвата
   const capBtn = document.getElementById('btn-force-capture');
   if (u.alive && u.type === 'infantry' && !u.captured && !u.invulnerable) {
     capBtn.style.display = 'block';
