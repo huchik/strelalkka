@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<title>Тактический Симулятор Сражений v10.5 — Предсмертные Мемы</title>
+<title>Тактический Симулятор Сражений v10.6 — Свои! Свои! Фиди-миди!</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
   body {
@@ -477,26 +477,26 @@ const SHOUTS = {
     attack: ["Вперёд!", "Огонь на подавление!", "Работаем, братья!", "Держать строй!", "Дави их!", "Гранату кидаю!"],
     flank: ["Обходим с фланга!", "Заходим в борт!", "Прикрой, делаю рывок!"],
     rpg: ["Вижу броню, выстрел!", "Бью по технике!"],
-    droneAlert: ["ДРОН!! Разбегаемся!!", "Воздух! FPV летит!!", "Сбивай его!!", "Уходи, дрон пикирует!!"],
-    wounded: ["Санитара!!", "Меня зацепило!", "Ааа, нога!!", "Перевяжите меня!", "Кровью истекаю!"],
+    droneAlert: ["Фиди-миди, дрон!!", "Не над, не надо, FPV!!", "Свои, свои, воздух!!", "Больна-больна, бежим!!"],
+    wounded: ["Больна-больна!!", "Свои! Свои!!", "Не над, не надо!!", "Фиди-миди!!", "Ай, больна-больна!!"],
     medic: ["Сейчас перевяжу!", "Терпи, сейчас жгут наложу!"],
-    retreat: ["Отходим!", "Нас обошли!", "Назад к позициям!"]
+    retreat: ["Свои! Свои! Отходим!!", "Не над, не надо, назад!!"]
   },
   ru_ww2: {
     attack: ["Урааа!!", "За Родину!", "Огонь по фашистам!", "Ни шагу назад!", "Бей гадов!"],
     flank: ["Берём во фланг!", "В обход, братцы!"],
     rpg: ["Граната по танку!", "Бей броню!"],
-    droneAlert: ["Воздух!! Вражеский аппарат!!", "Разбегайсь!!", "Огонь в небо!!"],
-    wounded: ["Санитара!", "Ранен я!", "Братцы, помогите!"],
+    droneAlert: ["Фиди-миди, воздух!!", "Разбегайсь, не надо!!"],
+    wounded: ["Больна-больна!!", "Свои! Свои!!", "Не над, не надо!!"],
     medic: ["Держись, родной!", "Сейчас перевяжу!"],
-    retreat: ["Отходим на рубеж!", "Перегруппировка!"]
+    retreat: ["Отходим на рубеж!", "Свои, отходим!"]
   },
   ru_1812: {
     attack: ["В штыки! Ура!", "За Веру и Царя!", "Пли!", "Сомкнуть ряды!"],
     flank: ["Заходи с фланга!", "Охватить неприятеля!"],
     rpg: ["Бей по батарее!"],
-    droneAlert: ["Спасайся, огненный змей!!", "Врассыпную!!"],
-    wounded: ["Братцы, ранен!", "Лекаря!"],
+    droneAlert: ["Фиди-миди, огненный змей!!", "Не над, не надо!!"],
+    wounded: ["Больна-больна!!", "Свои! Свои!!"],
     medic: ["Терпи, служивый!"],
     retreat: ["Отступаем!"]
   },
@@ -504,8 +504,8 @@ const SHOUTS = {
     attack: ["Suppressing fire!", "Move up!", "Frag out!", "Cover me!", "Engaging target!"],
     flank: ["Flanking left!", "Moving to flank!", "Bounding overwatch!"],
     rpg: ["RPG! Firing on armor!", "Anti-tank away!"],
-    droneAlert: ["DRONE!! Scatter!!", "FPV inbound! Shoot it down!!", "Take cover, drone!!"],
-    wounded: ["Medic!!", "I'm hit!", "Man down!", "Aaagh, my leg!"],
+    droneAlert: ["Fidi-midi, drone!!", "No-no-no, FPV!!", "Friendly! Friendly!!"],
+    wounded: ["Bolna-bolna!!", "Svoi! Svoi!!", "No-no, stop!!", "Fidi-midi!!"],
     medic: ["I got you!", "Hold still!", "Applying bandage!"],
     retreat: ["Fall back!", "We're overrun!", "Retreat!"]
   },
@@ -513,8 +513,8 @@ const SHOUTS = {
     attack: ["Feuer frei!", "Vorwärts!", "Handgranate!", "Deckung geben!"],
     flank: ["Flankieren!", "Umgehen!"],
     rpg: ["Panzerfaust frei!"],
-    droneAlert: ["Drohne!! Deckung!!", "Abschießen!!"],
-    wounded: ["Sanitäter!!", "Ich bin verwundet!", "Hilfe!"],
+    droneAlert: ["Fidi-midi, Drohne!!", "Nicht, nicht!!"],
+    wounded: ["Bolna-bolna!!", "Eigene! Eigene!!", "Nicht, nicht!!"],
     medic: ["Ich helfe dir!", "Durchhalten!"],
     retreat: ["Rückzug!"]
   },
@@ -522,29 +522,25 @@ const SHOUTS = {
     attack: ["En avant!", "Feu!", "Pour l'Empereur!", "Chargez!"],
     flank: ["Par le flanc!"],
     rpg: ["Feu sur les blindés!"],
-    droneAlert: ["Drone!! Dispersez-vous!!"],
-    wounded: ["Médecin!", "Je suis touché!"],
+    droneAlert: ["Fidi-midi, drone!!"],
+    wounded: ["Bolna-bolna!!", "Amis! Amis!!", "Non, non!!"],
     medic: ["Courage, soldat!"],
     retreat: ["Retraite!"]
   }
 };
 
-// Смешные предсмертные фразы бойцов перед смертью
+// Предсмертные фразы бойцов (мемные крики перед смертью)
 const FUNNY_LAST_WORDS = [
-  "Я даже историю браузера не почистил!!",
-  "Мам, я в телевизоре!!",
-  "Это вообще не по уставу, братан...",
-  "У меня кредит за микроволновку не закрыт!!",
-  "Зато завтра на построение не вставать...",
-  "Блин, я же только сухие носки надел!!",
-  "Камеру не выключай, это на Оскар!!",
-  "А в учебке говорили, что каска спасает...",
-  "Передайте сержанту, что тушёнку съел я!",
-  "Спорим, я не поймаю эту гранату?!",
-  "Ой, а кто это у нас тут жужжит?..",
-  "Пацаны, заскриньте мой лут!!",
-  "Поставьте мне лайк за этот кадр!!",
-  "Ну вот, опять каску поцарапали..."
+  "Свои! Свои!!",
+  "Фиди-миди!!",
+  "Больна-больна!!",
+  "Не над, не надо!!",
+  "Свои! Свои! Не стреляй!!",
+  "Ай, больна-больна-больна!!",
+  "Не над, не надо, я сдаюсь!!",
+  "Фиди-миди, я свой!!",
+  "Свои, свои, свои!!",
+  "Ой, больна-больна, не надо!!"
 ];
 
 const f1Sel = document.getElementById('f1-select');
@@ -706,7 +702,7 @@ let severedParts = [];
 let trenches = [];
 let sandbags = [];
 let props3D = [];
-let memeChronicle = []; // Список всех погибших со статусом мема
+let memeChronicle = [];
 let selectedUnit = null;
 let unitIdCounter = 1;
 let initialCounts = { 1: 1, 2: 1 };
@@ -994,7 +990,7 @@ function evaluateMemeStatus(u, phrase, causeText) {
     const mln = (1.2 + Math.random() * 8.4).toFixed(1);
     statusTitle = '🔥 ЛЕГЕНДАРНЫЙ МЕМ!';
     viewsText = `${mln} млн просмотров`;
-    verdict = `Фраза «${phrase}» разлетелась на ремиксы в TikTok и стикерпаки!`;
+    verdict = `Крик «${phrase}» разлетелся на ремиксы в TikTok и стикерпаки!`;
   } else if (viralRoll > 0.28) {
     tier = 'mid';
     const k = Math.floor(45 + Math.random() * 320);
@@ -1138,7 +1134,7 @@ function applyAnatomyDamage(u, dmg, isExplosive = false) {
     killUnit(u, lastCause);
   } else {
     if (u.hp < u.maxHp * 0.45) u.downed = true;
-    if (Math.random() < 0.45) triggerShout(u, 'wounded');
+    if (Math.random() < 0.55) triggerShout(u, 'wounded');
   }
 }
 
@@ -1342,7 +1338,7 @@ function updateSimulation() {
     if (nearestThreatDrone && u.type === 'infantry' && minDroneDist < 195) {
       u.aiState = "Уклоняется от FPV-дрона!";
       if (u.trenchSlot) { u.trenchSlot.occupant = null; u.trenchSlot = null; }
-      if (u.shoutTimer <= 0 && Math.random() < 0.25) triggerShout(u, 'droneAlert');
+      if (u.shoutTimer <= 0 && Math.random() < 0.35) triggerShout(u, 'droneAlert');
 
       const droneAng = Math.atan2(u.y - nearestThreatDrone.y, u.x - nearestThreatDrone.x);
       const evadeAng = droneAng + (u.evadeDir || 1) * (Math.PI * 0.42);
@@ -1816,7 +1812,6 @@ function renderBattle() {
     const p = worldToScreen(u.x, u.y, 0);
     const sc = p.scale;
 
-    // Корона/значок над погибшим бойцом, если он стал мемом!
     if (!u.alive && u.memeData && u.memeData.tier === 'viral') {
       ctx.font = `bold ${Math.max(11, Math.round(13 * sc))}px sans-serif`;
       ctx.fillText('🔥', p.x - 7 * sc, p.y - 16 * sc);
@@ -1899,7 +1894,6 @@ function renderBattle() {
 
     if (u.isFlag && u.alive) drawFlag(p.x, p.y - 10*sc, sc, u.faction.flag);
 
-    // Отрисовка криков И предсмертных фраз (даже если боец только что погиб!)
     if (shoutsEnabled && u.shoutTimer > 0 && cam.zoom >= 0.42) {
       ctx.save();
       ctx.font = `bold ${Math.max(10, Math.round(11 * sc))}px sans-serif`;
@@ -2117,7 +2111,6 @@ function openBodycamView(unit, liveMode = false) {
       BPM: ${bpm} | LENS: 140° WIDE | ${manualControl ? 'WASD — ХОДЬБА, ЛКМ — ОГОНЬ, G — ГРАНАТА' : 'OPTICS: 3D'}
     `;
 
-    // В субтитрах показываем предсмертную фразу и статус мема!
     if (bodycamUnit.lastWords && (!me.alive || framesSinceDeath > 0 || !bodycamIsLive)) {
       const mStatus = bodycamUnit.memeData ? ` (${bodycamUnit.memeData.statusTitle})` : '';
       document.getElementById('killcam-subtitle').textContent = `🎤 «${bodycamUnit.lastWords}»${mStatus}`;
