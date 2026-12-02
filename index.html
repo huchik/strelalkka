@@ -2,11 +2,11 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<title>Тактический Симулятор Сражений v8.0 — Реалистичная 3D Bodycam</title>
+<title>Тактический Симулятор Сражений v9.0 — Ultimate Edition</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
   body {
-    background: #0f1319;
+    background: #0b0e14;
     color: #e2e8f0;
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     overflow: hidden;
@@ -15,67 +15,74 @@
     height: 100vh;
   }
   #top-bar {
-    background: #1b2028;
+    background: #161b24;
     border-bottom: 1px solid #2d3748;
-    padding: 7px 10px;
+    padding: 6px 10px;
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 5px;
     align-items: center;
     font-size: 12px;
-    z-index: 10;
+    z-index: 15;
   }
   .faction-panel {
     display: flex;
     align-items: center;
-    gap: 5px;
-    background: #232933;
-    padding: 4px 8px;
+    gap: 4px;
+    background: #202632;
+    padding: 4px 7px;
     border-radius: 6px;
     border: 1px solid #374151;
   }
   .f1-border { border-left: 4px solid #3b82f6; }
   .f2-border { border-left: 4px solid #ef4444; }
   select, input[type="number"] {
-    background: #14181f;
+    background: #11151c;
     color: #f8fafc;
     border: 1px solid #4b5563;
     border-radius: 4px;
-    padding: 3px 5px;
-    font-size: 12px;
+    padding: 2px 4px;
+    font-size: 11px;
   }
-  input[type="number"] { width: 46px; }
+  input[type="number"] { width: 42px; }
   button {
     background: #2563eb;
     color: white;
     border: none;
     border-radius: 5px;
-    padding: 5px 9px;
+    padding: 5px 8px;
     font-weight: 600;
     cursor: pointer;
-    font-size: 12px;
+    font-size: 11px;
     transition: 0.15s;
   }
-  button:hover { background: #1d4ed8; }
+  button:hover { filter: brightness(1.12); }
   button.btn-green { background: #16a34a; }
-  button.btn-green:hover { background: #15803d; }
   button.btn-amber { background: #d97706; }
-  button.btn-amber:hover { background: #b45309; }
   button.btn-purple { background: #7c3aed; }
-  button.btn-purple:hover { background: #6d28d9; }
   button.btn-red { background: #dc2626; }
-  button.btn-red:hover { background: #b91c1c; }
   button.btn-dark { background: #374151; }
-  button.btn-dark:hover { background: #4b5563; }
+  button.btn-cyan { background: #0891b2; }
   button.btn-god { background: #0284c7; border: 1px solid #38bdf8; }
-  button.btn-god:hover { background: #0369a1; }
   button.btn-god.active { background: #eab308; color: #0f172a; border-color: #fef08a; }
+
+  #tactical-bar {
+    background: #11161f;
+    border-bottom: 1px solid #263042;
+    padding: 5px 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    font-size: 11px;
+    z-index: 14;
+  }
 
   #canvas-wrap {
     position: relative;
     flex: 1;
     overflow: hidden;
-    background: #1c2817;
+    background: #182214;
   }
   canvas#battleCanvas {
     display: block;
@@ -95,13 +102,51 @@
   .s1-text { color: #60a5fa; }
   .s2-text { color: #f87171; }
 
+  /* Лента убийств (Killfeed) */
+  #killfeed {
+    position: absolute;
+    top: 12px;
+    right: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    pointer-events: none;
+    z-index: 12;
+    max-width: 310px;
+  }
+  .kf-item {
+    background: rgba(15, 20, 28, 0.78);
+    border-left: 3px solid #ef4444;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-family: 'Consolas', monospace;
+    color: #e2e8f0;
+    animation: fadeInKf 0.2s ease-out;
+  }
+  @keyframes fadeInKf { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: translateX(0); } }
+
+  /* Мини-радар */
+  #minimap {
+    position: absolute;
+    bottom: 14px;
+    right: 14px;
+    width: 210px;
+    height: 114px;
+    background: rgba(10, 15, 22, 0.85);
+    border: 1px solid #475569;
+    border-radius: 6px;
+    z-index: 12;
+    pointer-events: none;
+  }
+
   /* Инспектор */
   #inspector {
     position: absolute;
-    bottom: 16px;
-    left: 16px;
+    bottom: 14px;
+    left: 14px;
     width: 365px;
-    background: rgba(20, 24, 31, 0.96);
+    background: rgba(18, 22, 30, 0.96);
     border: 1px solid #4b5563;
     border-radius: 10px;
     padding: 12px;
@@ -145,13 +190,13 @@
   }
   #btn-killcam, #btn-live-bodycam, #btn-invuln {
     width: 100%;
-    margin-top: 8px;
+    margin-top: 7px;
     padding: 7px;
     font-size: 12px;
     display: none;
   }
 
-  /* Оверлей 3D Bodycam */
+  /* Оверлей 3D Bodycam + Ручное управление */
   #killcam-overlay {
     position: absolute;
     inset: 0;
@@ -159,7 +204,7 @@
     display: none;
     z-index: 50;
   }
-  #killcamCanvas { width: 100%; height: 100%; display: block; }
+  #killcamCanvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
   #killcam-hud {
     position: absolute;
     top: 16px;
@@ -171,7 +216,7 @@
     pointer-events: none;
   }
   .rec-badge {
-    background: rgba(10, 14, 20, 0.78);
+    background: rgba(10, 14, 20, 0.8);
     border: 1px solid rgba(239, 68, 68, 0.7);
     color: #f8fafc;
     padding: 8px 14px;
@@ -180,7 +225,6 @@
     font-weight: 700;
     font-size: 13px;
     letter-spacing: 0.8px;
-    box-shadow: 0 2px 12px rgba(0,0,0,0.65);
   }
   .rec-dot { color: #ef4444; animation: blinkRec 0.8s infinite; }
   @keyframes blinkRec { 0%, 100% { opacity: 1; } 50% { opacity: 0.15; } }
@@ -191,8 +235,8 @@
     left: 20px;
     font-family: 'Consolas', monospace;
     font-size: 12px;
-    color: rgba(248, 250, 252, 0.82);
-    background: rgba(10, 14, 20, 0.55);
+    color: rgba(248, 250, 252, 0.85);
+    background: rgba(10, 14, 20, 0.6);
     padding: 6px 10px;
     border-radius: 4px;
     line-height: 1.5;
@@ -200,49 +244,54 @@
   }
   #killcam-subtitle {
     position: absolute;
-    bottom: 26px;
+    bottom: 24px;
     left: 50%;
     transform: translateX(-50%);
-    background: rgba(10, 14, 20, 0.82);
+    background: rgba(10, 14, 20, 0.85);
     color: #f8fafc;
     padding: 8px 18px;
     border-radius: 6px;
     font-family: 'Consolas', monospace;
-    font-size: 14px;
+    font-size: 13px;
     border: 1px solid #334155;
     text-align: center;
   }
-
-  #help-hint {
+  #crosshair {
     position: absolute;
-    bottom: 12px;
-    right: 16px;
-    background: rgba(17, 24, 39, 0.75);
-    padding: 6px 10px;
-    border-radius: 6px;
-    font-size: 11px;
-    color: #9ca3af;
+    top: 50%;
+    left: 50%;
+    width: 18px;
+    height: 18px;
+    transform: translate(-50%, -50%);
     pointer-events: none;
+    display: none;
   }
+  #crosshair::before, #crosshair::after {
+    content: '';
+    position: absolute;
+    background: rgba(74, 222, 128, 0.85);
+  }
+  #crosshair::before { left: 8px; top: 0; width: 2px; height: 18px; }
+  #crosshair::after { top: 8px; left: 0; width: 18px; height: 2px; }
 </style>
 </head>
 <body>
 
 <div id="top-bar">
   <div class="faction-panel f1-border">
-    <strong class="s1-text">СТОРОНА 1:</strong>
+    <strong class="s1-text">С1:</strong>
     <select id="f1-select"></select>
-    <span>Пех:</span><input type="number" id="f1-inf" value="35" min="0" max="300">
-    <span>Тех:</span><input type="number" id="f1-veh" value="2" min="0" max="100">
+    <span>Пех:</span><input type="number" id="f1-inf" value="40" min="0" max="300">
+    <span>Тех:</span><input type="number" id="f1-veh" value="3" min="0" max="100">
     <span>Арт:</span><input type="number" id="f1-art" value="2" min="0" max="100">
     <button id="btn-god-s1" class="btn-god">🛡️ Бог С1</button>
   </div>
 
   <div class="faction-panel f2-border">
-    <strong class="s2-text">СТОРОНА 2:</strong>
+    <strong class="s2-text">С2:</strong>
     <select id="f2-select"></select>
-    <span>Пех:</span><input type="number" id="f2-inf" value="35" min="0" max="300">
-    <span>Тех:</span><input type="number" id="f2-veh" value="2" min="0" max="100">
+    <span>Пех:</span><input type="number" id="f2-inf" value="40" min="0" max="300">
+    <span>Тех:</span><input type="number" id="f2-veh" value="3" min="0" max="100">
     <span>Арт:</span><input type="number" id="f2-art" value="2" min="0" max="100">
     <button id="btn-god-s2" class="btn-god">🛡️ Бог С2</button>
   </div>
@@ -257,7 +306,6 @@
   <button id="btn-view" class="btn-amber">Вид: 3D</button>
   <button id="btn-sound" class="btn-purple">Звук: ВКЛ</button>
   <button id="btn-shouts" class="btn-purple">Крики: ВКЛ</button>
-  <button id="btn-reset-cam" class="btn-dark">Камера</button>
   <button id="btn-start" class="btn-green">В БОЙ</button>
   <button id="btn-reinforce" class="btn-amber">+ Резерв</button>
   <button id="btn-pause" class="btn-dark">Пауза</button>
@@ -268,8 +316,21 @@
   </div>
 </div>
 
+<!-- ПАНЕЛЬ ТАКТИЧЕСКОЙ ПОДДЕРЖКИ -->
+<div id="tactical-bar">
+  <strong style="color:#94a3b8;">⚡ ТАКТИКА:</strong>
+  <button id="btn-airstrike-1" class="btn-red">✈️ Авиаудар по С2</button>
+  <button id="btn-airstrike-2" class="btn-red">✈️ Авиаудар по С1</button>
+  <button id="btn-drones-1" class="btn-amber">🛸 Рой FPV-дронов С1</button>
+  <button id="btn-drones-2" class="btn-amber">🛸 Рой FPV-дронов С2</button>
+  <button id="btn-smoke" class="btn-cyan">💨 Дымовая завеса (центр)</button>
+  <button id="btn-nuke" class="btn-purple" style="margin-left:auto;">☢️ Тактический заряд (центр)</button>
+</div>
+
 <div id="canvas-wrap">
   <canvas id="battleCanvas"></canvas>
+  <div id="killfeed"></div>
+  <canvas id="minimap" width="210" height="114"></canvas>
 
   <div id="inspector">
     <div id="inspector-header">
@@ -281,28 +342,25 @@
       <div id="inspector-info"></div>
     </div>
     <button id="btn-invuln" class="btn-god">🛡️ Выдать неуязвимость</button>
-    <button id="btn-live-bodycam" class="btn-green">🎥 3D Камера бойца (в реальном времени)</button>
+    <button id="btn-live-bodycam" class="btn-green">🎥 3D Камера бойца (Live / WASD)</button>
     <button id="btn-killcam" class="btn-red">📼 Запись момента гибели (3D Bodycam)</button>
   </div>
 
   <div id="killcam-overlay">
     <canvas id="killcamCanvas"></canvas>
+    <div id="crosshair"></div>
     <div id="killcam-hud">
       <div class="rec-badge" id="killcam-title"><span class="rec-dot">●</span> AXON BODY 3 — CAM #1</div>
       <div class="killcam-controls">
-        <button id="btn-next-cam" class="btn-purple" title="Переключиться на следующего живого бойца">⏭ След. боец</button>
+        <button id="btn-manual-control" class="btn-green">🎮 Взять управление (WASD + ЛКМ)</button>
+        <button id="btn-next-cam" class="btn-purple">⏭ След. боец</button>
         <button id="btn-replay-killcam" class="btn-amber">↻ Повторить</button>
         <button id="btn-close-killcam" class="btn-dark">✕ Вернуться к обзору</button>
       </div>
     </div>
-    <div id="killcam-telemetry" id="killcam-telemetry">
-      BPM: 142 | BAT: 87%<br>
-      OPTICS: WIDE-ANGLE 3D
-    </div>
+    <div id="killcam-telemetry">BPM: 142 | BAT: 87%</div>
     <div id="killcam-subtitle">Прямая трансляция с нашлемной камеры</div>
   </div>
-
-  <div id="help-hint">Кликни по любому живому или погибшему солдату — откроется реалистичная 3D-нашлемная камера!</div>
 </div>
 
 <script>
@@ -394,6 +452,14 @@ function playShot(type) {
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
     osc.connect(gain); gain.connect(audioCtx.destination);
     osc.start(now); osc.stop(now + 0.14);
+  } else if (type === 'drone') {
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(420, now);
+    osc.frequency.linearRampToValueAtTime(640, now + 0.18);
+    gain.gain.setValueAtTime(0.04, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(now); osc.stop(now + 0.18);
   } else if (type === 'shield') {
     osc.type = 'sine';
     osc.frequency.setValueAtTime(620 + Math.random() * 180, now);
@@ -430,22 +496,23 @@ function playVoiceBlip(isPain = false, isFemale = false) {
   osc.start(now); osc.stop(now + 0.17);
 }
 
-function playExplosion() {
+function playExplosion(big = false) {
   if (!soundEnabled) return;
   initAudio();
   const now = audioCtx.currentTime;
-  const bufferSize = audioCtx.sampleRate * 0.5;
+  const dur = big ? 1.1 : 0.5;
+  const bufferSize = audioCtx.sampleRate * dur;
   const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
   const data = buffer.getChannelData(0);
-  for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * 0.14));
+  for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * (big ? 0.35 : 0.14)));
   const noise = audioCtx.createBufferSource();
   noise.buffer = buffer;
   const filter = audioCtx.createBiquadFilter();
   filter.type = 'lowpass';
-  filter.frequency.setValueAtTime(360, now);
+  filter.frequency.setValueAtTime(big ? 240 : 360, now);
   const gain = audioCtx.createGain();
-  gain.gain.setValueAtTime(0.22, now);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+  gain.gain.setValueAtTime(big ? 0.35 : 0.22, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
   noise.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
   noise.start(now);
 }
@@ -468,11 +535,14 @@ function playCameraImpactSound() {
 // --- ДВИЖОК ПОЛЯ БОЯ ---
 const canvas = document.getElementById('battleCanvas');
 const ctx = canvas.getContext('2d');
+const miniCanvas = document.getElementById('minimap');
+const mCtx = miniCanvas.getContext('2d');
+
 let W = canvas.width = window.innerWidth;
-let H = canvas.height = window.innerHeight - document.getElementById('top-bar').offsetHeight;
+let H = canvas.height = window.innerHeight - (document.getElementById('top-bar').offsetHeight + document.getElementById('tactical-bar').offsetHeight);
 window.addEventListener('resize', () => {
   W = canvas.width = window.innerWidth;
-  H = canvas.height = window.innerHeight - document.getElementById('top-bar').offsetHeight;
+  H = canvas.height = window.innerHeight - (document.getElementById('top-bar').offsetHeight + document.getElementById('tactical-bar').offsetHeight);
 });
 
 const WORLD_W = 2400;
@@ -484,11 +554,14 @@ let sideGodMode = { 1: false, 2: false };
 
 let units = [];
 let projectiles = [];
+let drones = [];
+let smokeClouds = [];
 let particles = [];
 let decals = [];
 let severedParts = [];
 let trenches = [];
-let props3D = []; // Деревья, кусты, мешки с песком для 3D-камеры
+let sandbags = [];
+let props3D = [];
 let selectedUnit = null;
 let unitIdCounter = 1;
 let initialCounts = { 1: 1, 2: 1 };
@@ -496,6 +569,28 @@ let frameCounter = 0;
 
 let worldHistory = [];
 const MAX_HISTORY = 115;
+
+// Клавиатура и мышь для ручного управления бойцом от 1-го лица
+let manualControl = false;
+const keysPressed = {};
+window.addEventListener('keydown', e => {
+  keysPressed[e.code] = true;
+  if (manualControl && bodycamActive && bodycamUnit && bodycamUnit.alive && e.code === 'KeyG') {
+    throwManualGrenade(bodycamUnit);
+  }
+});
+window.addEventListener('keyup', e => { keysPressed[e.code] = false; });
+
+function pushKillfeed(text, color = '#ef4444') {
+  const kf = document.getElementById('killfeed');
+  const div = document.createElement('div');
+  div.className = 'kf-item';
+  div.style.borderLeftColor = color;
+  div.textContent = text;
+  kf.prepend(div);
+  while (kf.children.length > 6) kf.removeChild(kf.lastChild);
+  setTimeout(() => { if (div.parentNode) div.remove(); }, 5000);
+}
 
 function setUnitInvulnerable(u, state) {
   if (!u || !u.alive) return;
@@ -529,9 +624,11 @@ function buildLiveSnapshot() {
       shout: u.shoutTimer > 0 ? u.shoutText : null
     })),
     projectiles: projectiles.map(p => ({ x: p.x, y: p.y, z: p.z || 10, vx: p.vx || 0, vy: p.vy || 0, kind: p.kind })),
+    drones: drones.map(d => ({ x: d.x, y: d.y, z: d.z, angle: d.angle })),
     particles: particles.map(pt => ({ x: pt.x, y: pt.y, z: pt.z, r: pt.r, color: pt.color })),
     decals: decals.slice(-160).map(d => ({ x: d.x, y: d.y, r: d.r, isCrater: !!d.isCrater })),
-    severed: severedParts.slice(-80).map(s => ({ x: s.x, y: s.y, z: s.z, partType: s.partType, color: s.color }))
+    severed: severedParts.slice(-80).map(s => ({ x: s.x, y: s.y, z: s.z, partType: s.partType, color: s.color })),
+    sandbags: sandbags.filter(sb => sb.hp > 0).map(sb => ({ x: sb.x, y: sb.y }))
   };
 }
 
@@ -576,6 +673,7 @@ function screenToWorld(sx, sy) {
 
 function buildEnvironment() {
   trenches = [];
+  sandbags = [];
   props3D = [];
   if (document.getElementById('chk-trenches').checked) {
     const xs = [720, WORLD_W - 720];
@@ -585,21 +683,18 @@ function buildEnvironment() {
         const slots = [];
         for (let i = 0; i < 16; i++) slots.push({ x: tx, y: ty + i * 22, occupant: null });
         trenches.push({ x: tx, y: ty, h: 350, side, slots });
+        // Разрушаемые мешки с песком вдоль бруствера
+        for (let sy = ty + 14; sy < ty + 340; sy += 28) {
+          sandbags.push({ x: tx + (side === 1 ? 12 : -12), y: sy, hp: 90 });
+        }
       });
     });
   }
-  // Генерируем деревья и валуны по краям и в центре для объёма в 3D-камере
-  for (let i = 0; i < 38; i++) {
+  for (let i = 0; i < 42; i++) {
     const px = 220 + Math.random() * (WORLD_W - 440);
     const py = 80 + Math.random() * (WORLD_H - 160);
-    // Не ставим прямо внутри траншей
-    if (Math.abs(px - 720) < 45 || Math.abs(px - (WORLD_W - 720)) < 45) continue;
-    props3D.push({
-      x: px,
-      y: py,
-      kind: i % 3 === 0 ? 'rock' : 'tree',
-      scale: 0.8 + Math.random() * 0.65
-    });
+    if (Math.abs(px - 720) < 48 || Math.abs(px - (WORLD_W - 720)) < 48) continue;
+    props3D.push({ x: px, y: py, kind: i % 3 === 0 ? 'rock' : 'tree', scale: 0.8 + Math.random() * 0.65 });
   }
 }
 
@@ -611,12 +706,15 @@ function spawnWave(clearAll = true) {
   if (clearAll) {
     units = [];
     projectiles = [];
+    drones = [];
+    smokeClouds = [];
     particles = [];
     decals = [];
     severedParts = [];
     worldHistory = [];
     selectedUnit = null;
     document.getElementById('inspector').style.display = 'none';
+    document.getElementById('killfeed').innerHTML = '';
     unitIdCounter = 1;
     buildEnvironment();
   }
@@ -724,6 +822,9 @@ function killUnit(u, causeText) {
   u.moving = false;
   u.deathCause = causeText || "Смертельное ранение";
   if (u.trenchSlot) { u.trenchSlot.occupant = null; u.trenchSlot = null; }
+  const sideColor = u.side === 1 ? '#3b82f6' : '#ef4444';
+  const label = u.type === 'vehicle' ? 'БМП' : (u.type === 'artillery' ? 'Гаубица' : `Боец #${u.id}`);
+  pushKillfeed(`☠ ${label} (${u.faction.name.split(' ')[0]}): ${u.deathCause}`, sideColor);
   if (u.type === 'infantry') {
     recordWorldSnapshot();
     u.deathReplayFrames = JSON.parse(JSON.stringify(worldHistory));
@@ -747,12 +848,12 @@ function applyAnatomyDamage(u, dmg, isExplosive = false) {
     if (dmg > 45 && u.wounds.length < 6) u.wounds.push("Пробитие брони");
     if (u.hp <= 0) {
       killUnit(u, "Уничтожение техники");
-      playExplosion();
-      for (let k = 0; k < 14; k++) {
+      playExplosion(true);
+      for (let k = 0; k < 18; k++) {
         particles.push({
-          x: u.x + (Math.random()-0.5)*25, y: u.y + (Math.random()-0.5)*25, z: 5 + Math.random()*15,
-          vx: (Math.random()-0.5)*3, vy: (Math.random()-0.5)*3, vz: 1 + Math.random()*3,
-          r: 8 + Math.random()*12, color: k % 2 ? '#f97316' : '#334155', life: 45
+          x: u.x + (Math.random()-0.5)*28, y: u.y + (Math.random()-0.5)*28, z: 5 + Math.random()*18,
+          vx: (Math.random()-0.5)*3.2, vy: (Math.random()-0.5)*3.2, vz: 1.2 + Math.random()*3.2,
+          r: 9 + Math.random()*14, color: k % 2 ? '#f97316' : '#1e293b', life: 55
         });
       }
     }
@@ -762,14 +863,14 @@ function applyAnatomyDamage(u, dmg, isExplosive = false) {
   u.hp -= dmg;
   const roll = Math.random();
   const heavyHit = isExplosive || dmg >= 38;
-  let lastCause = isExplosive ? "Погиб от осколков снаряда" : "Смертельное пулевое ранение";
+  let lastCause = isExplosive ? "Погиб от осколков" : "Пулевое ранение";
 
   if (roll < 0.14) {
     if (heavyHit && u.body.head !== 'severed') {
       u.body.head = 'severed';
       u.body.brain = 'severed';
       u.wounds.push("Голова разнесена (вылет мозгов)");
-      lastCause = "Прямое попадание в голову";
+      lastCause = "Попадание в голову";
       spawnSeveredPart(u.x, u.y, 'brain', '#f472b6');
       spawnSeveredPart(u.x, u.y, 'head', u.faction.helm);
       for (let i = 0; i < 8; i++) addBloodDecal(u.x + (Math.random()-0.5)*28, u.y + (Math.random()-0.5)*28, 4 + Math.random()*5);
@@ -823,27 +924,28 @@ function applyAnatomyDamage(u, dmg, isExplosive = false) {
   }
 }
 
-function explodeAt(x, y, radius, maxDmg) {
-  playExplosion();
-  decals.push({ x, y, r: radius * 0.85, isCrater: true, alpha: 0.85 });
-  // Ударная волна для живой 3D-камеры
+function explodeAt(x, y, radius, maxDmg, big = false) {
+  playExplosion(big);
+  decals.push({ x, y, r: radius * 0.85, isCrater: true, alpha: 0.88 });
   if (bodycamActive && bodycamUnit) {
     const dCam = Math.hypot(bodycamUnit.x - x, bodycamUnit.y - y);
-    if (dCam < 380) {
-      camShockIntensity = Math.max(camShockIntensity, 1 - dCam / 380);
-    }
+    if (dCam < 440) camShockIntensity = Math.max(camShockIntensity, 1 - dCam / 440);
   }
-  for (let i = 0; i < 16; i++) {
+  const count = big ? 28 : 16;
+  for (let i = 0; i < count; i++) {
     particles.push({
       x: x + (Math.random() - 0.5) * radius * 0.7,
       y: y + (Math.random() - 0.5) * radius * 0.7,
-      z: 4 + Math.random() * 14,
-      vx: (Math.random() - 0.5) * 2.5, vy: (Math.random() - 0.5) * 2.5, vz: 1.2 + Math.random() * 2.8,
-      r: 8 + Math.random() * 14,
+      z: 4 + Math.random() * 18,
+      vx: (Math.random() - 0.5) * 3.2, vy: (Math.random() - 0.5) * 3.2, vz: 1.4 + Math.random() * 3.4,
+      r: (big ? 14 : 8) + Math.random() * 14,
       color: i % 3 === 0 ? '#facc15' : (i % 3 === 1 ? '#f97316' : '#334155'),
-      life: 32 + Math.random() * 18
+      life: (big ? 52 : 34) + Math.random() * 18
     });
   }
+  sandbags.forEach(sb => {
+    if (sb.hp > 0 && Math.hypot(sb.x - x, sb.y - y) <= radius) sb.hp -= maxDmg;
+  });
   units.forEach(u => {
     if (!u.alive) return;
     const d = Math.hypot(u.x - x, u.y - y);
@@ -851,6 +953,91 @@ function explodeAt(x, y, radius, maxDmg) {
       const dmg = maxDmg * (1 - d / (radius * 1.15));
       applyAnatomyDamage(u, dmg, true);
     }
+  });
+}
+
+// --- ТАКТИЧЕСКИЕ ВЫЗОВЫ ПОДДЕРЖКИ ---
+function callAirstrike(targetSide) {
+  const txBase = targetSide === 1 ? 580 : WORLD_W - 580;
+  pushKillfeed(`✈️ Вызван авиаудар по позициям С${targetSide}!`, '#f97316');
+  for (let i = 0; i < 7; i++) {
+    setTimeout(() => {
+      const bx = txBase + (Math.random() - 0.5) * 360;
+      const by = 140 + i * 165 + (Math.random() - 0.5) * 60;
+      explodeAt(bx, by, 105, 185, true);
+    }, i * 160);
+  }
+}
+
+function launchDroneSwarm(attackerSide) {
+  playShot('drone');
+  pushKillfeed(`🛸 Запущен рой FPV-дронов Стороны ${attackerSide}!`, '#eab308');
+  const startX = attackerSide === 1 ? 140 : WORLD_W - 140;
+  for (let i = 0; i < 8; i++) {
+    drones.push({
+      x: startX,
+      y: 120 + i * 140,
+      z: 36,
+      side: attackerSide,
+      angle: attackerSide === 1 ? 0 : Math.PI,
+      speed: 5.4 + Math.random() * 1.2
+    });
+  }
+}
+
+function deploySmokeScreen() {
+  pushKillfeed(`💨 Поставлена дымовая завеса в центре поля боя`, '#38bdf8');
+  for (let i = 0; i < 12; i++) {
+    smokeClouds.push({
+      x: WORLD_W / 2 + (Math.random() - 0.5) * 240,
+      y: 120 + i * 95,
+      r: 85 + Math.random() * 45,
+      life: 900
+    });
+  }
+}
+
+function detonateTacticalCharge() {
+  pushKillfeed(`☢️ ТАКТИЧЕСКИЙ УДАР ПО ЦЕНТРУ КАРТЫ!`, '#a855f7');
+  explodeAt(WORLD_W / 2, WORLD_H / 2, 340, 520, true);
+}
+
+document.getElementById('btn-airstrike-1').onclick = () => callAirstrike(2);
+document.getElementById('btn-airstrike-2').onclick = () => callAirstrike(1);
+document.getElementById('btn-drones-1').onclick = () => launchDroneSwarm(1);
+document.getElementById('btn-drones-2').onclick = () => launchDroneSwarm(2);
+document.getElementById('btn-smoke').onclick = () => deploySmokeScreen();
+document.getElementById('btn-nuke').onclick = () => detonateTacticalCharge();
+
+// --- РУЧНОЕ УПРАВЛЕНИЕ БОЙЦОМ ОТ 1-ГО ЛИЦА ---
+function fireManualWeapon(u) {
+  if (!u || !u.alive || u.cooldown > 0) return;
+  u.cooldown = u.faction.rate * 0.75;
+  u.shootFlash = 4;
+  playShot('rifle');
+  projectiles.push({
+    x: u.x + Math.cos(u.angle) * 12,
+    y: u.y + Math.sin(u.angle) * 12,
+    z: u.downed ? 4 : 11,
+    vx: Math.cos(u.angle) * 14,
+    vy: Math.sin(u.angle) * 14,
+    side: u.side,
+    kind: 'bullet',
+    dmg: 36,
+    life: 55
+  });
+}
+
+function throwManualGrenade(u) {
+  if (!u || !u.alive || u.grenadeCd > 0) return;
+  u.grenadeCd = 180;
+  triggerShout(u, 'attack');
+  projectiles.push({
+    x: u.x, y: u.y, z: 12,
+    tx: u.x + Math.cos(u.angle) * 210,
+    ty: u.y + Math.sin(u.angle) * 210,
+    startX: u.x, startY: u.y,
+    progress: 0, speed: 0.036, side: u.side, kind: 'grenade'
   });
 }
 
@@ -876,6 +1063,25 @@ function updateSimulation() {
     2: s2Alive.find(u => u.isFlag)
   };
 
+  // Дым от подбитой бронетехники
+  if (frameCounter % 12 === 0) {
+    for (let u of units) {
+      if (!u.alive && u.type === 'vehicle' && Math.random() < 0.6) {
+        particles.push({
+          x: u.x + (Math.random() - 0.5) * 14,
+          y: u.y + (Math.random() - 0.5) * 14,
+          z: 14,
+          vx: (Math.random() - 0.5) * 0.4,
+          vy: -0.3,
+          vz: 0.9 + Math.random() * 0.7,
+          r: 10 + Math.random() * 8,
+          color: '#1e293b',
+          life: 45
+        });
+      }
+    }
+  }
+
   for (let u of units) {
     if (u.shoutTimer > 0) u.shoutTimer--;
     if (u.shootFlash > 0) u.shootFlash--;
@@ -883,6 +1089,30 @@ function updateSimulation() {
     if (!u.alive) continue;
 
     if (u.invulnerable) { u.hp = u.maxHp; u.bleeding = 0; }
+
+    // Если этим бойцом управляет игрок в 3D-режиме
+    if (manualControl && bodycamActive && bodycamUnit && bodycamUnit.id === u.id) {
+      if (u.cooldown > 0) u.cooldown--;
+      if (u.grenadeCd > 0) u.grenadeCd--;
+      const spd = u.downed ? 0.8 : 2.1;
+      let moveForward = 0, moveStrafe = 0;
+      if (keysPressed['KeyW'] || keysPressed['ArrowUp']) moveForward += 1;
+      if (keysPressed['KeyS'] || keysPressed['ArrowDown']) moveForward -= 1;
+      if (keysPressed['KeyD']) moveStrafe += 1;
+      if (keysPressed['KeyA']) moveStrafe -= 1;
+      if (keysPressed['ArrowLeft']) u.angle -= 0.045;
+      if (keysPressed['ArrowRight']) u.angle += 0.045;
+
+      if (moveForward !== 0 || moveStrafe !== 0) {
+        const vx = (Math.cos(u.angle) * moveForward - Math.sin(u.angle) * moveStrafe) * spd;
+        const vy = (Math.sin(u.angle) * moveForward + Math.cos(u.angle) * moveStrafe) * spd;
+        u.x = Math.max(40, Math.min(WORLD_W - 40, u.x + vx));
+        u.y = Math.max(40, Math.min(WORLD_H - 40, u.y + vy));
+        u.moving = true;
+      }
+      if (keysPressed['Space'] || mouseFireDown) fireManualWeapon(u);
+      continue;
+    }
 
     if (u.type === 'infantry' && u.shoutTimer <= 0 && Math.random() < 0.0018) {
       triggerShout(u, u.retreating ? 'retreat' : (u.downed ? 'wounded' : 'attack'));
@@ -982,7 +1212,8 @@ function updateSimulation() {
     if (u.cooldown <= 0 && minDist <= maxRange) {
       u.cooldown = rate + Math.random() * 8;
       u.shootFlash = 4;
-      const spread = (1 - (u.faction.acc || 0.65)) * 0.28 + (u.downed ? 0.12 : 0);
+      const inSmoke = smokeClouds.some(sc => Math.hypot(sc.x - u.x, sc.y - u.y) < sc.r || Math.hypot(sc.x - target.x, sc.y - target.y) < sc.r);
+      const spread = (1 - (u.faction.acc || 0.65)) * 0.28 + (u.downed ? 0.12 : 0) + (inSmoke ? 0.35 : 0);
       const shotAng = ang + (Math.random() - 0.5) * spread;
 
       if (u.type === 'artillery') {
@@ -1024,6 +1255,31 @@ function updateSimulation() {
     }
   }
 
+  // FPV-дроны камикадзе
+  for (let i = drones.length - 1; i >= 0; i--) {
+    const dr = drones[i];
+    const enemies = dr.side === 1 ? s2Alive : s1Alive;
+    if (enemies.length === 0) { drones.splice(i, 1); continue; }
+    // Приоритет: бронетехника и артиллерия
+    let target = enemies.find(e => e.type === 'vehicle' || e.type === 'artillery') || enemies[0];
+    const ang = Math.atan2(target.y - dr.y, target.x - dr.x);
+    dr.angle = ang;
+    dr.x += Math.cos(ang) * dr.speed;
+    dr.y += Math.sin(ang) * dr.speed;
+    const d = Math.hypot(target.x - dr.x, target.y - dr.y);
+    if (d < 180) dr.z = Math.max(4, dr.z - 0.9);
+    if (d < 16) {
+      explodeAt(dr.x, dr.y, 58, 220, false);
+      drones.splice(i, 1);
+    }
+  }
+
+  // Дымовые облака
+  for (let i = smokeClouds.length - 1; i >= 0; i--) {
+    smokeClouds[i].life--;
+    if (smokeClouds[i].life <= 0) smokeClouds.splice(i, 1);
+  }
+
   for (let i = projectiles.length - 1; i >= 0; i--) {
     const p = projectiles[i];
     if (p.kind === 'shell' || p.kind === 'grenade') {
@@ -1032,20 +1288,31 @@ function updateSimulation() {
       p.y = p.startY + (p.ty - p.startY) * p.progress;
       p.z = Math.sin(p.progress * Math.PI) * (p.kind === 'shell' ? 190 : 55);
       if (p.progress >= 1) {
-        explodeAt(p.tx, p.ty, p.kind === 'shell' ? 75 : 46, p.kind === 'shell' ? 130 : 85);
+        explodeAt(p.tx, p.ty, p.kind === 'shell' ? 75 : 46, p.kind === 'shell' ? 130 : 85, p.kind === 'shell');
         projectiles.splice(i, 1);
       }
     } else {
       p.x += p.vx; p.y += p.vy; p.life--;
       let hit = false;
-      for (let u of units) {
-        if (!u.alive || u.side === p.side) continue;
-        const hitR = u.type === 'vehicle' ? 20 : 10;
-        if (Math.hypot(u.x - p.x, u.y - p.y) <= hitR) {
-          if (u.trenchSlot && Math.random() < 0.48 && p.kind === 'bullet') { hit = true; break; }
-          applyAnatomyDamage(u, p.dmg, p.kind === 'cannon');
+      // Проверка попадания в мешки с песком
+      for (let sb of sandbags) {
+        if (sb.hp > 0 && Math.hypot(sb.x - p.x, sb.y - p.y) < 9) {
+          sb.hp -= p.dmg;
+          particles.push({ x: p.x, y: p.y, z: 8, vx: 0, vy: 0, vz: 0.8, r: 4, color: '#d6d3d1', life: 12 });
           hit = true;
           break;
+        }
+      }
+      if (!hit) {
+        for (let u of units) {
+          if (!u.alive || u.side === p.side) continue;
+          const hitR = u.type === 'vehicle' ? 20 : 10;
+          if (Math.hypot(u.x - p.x, u.y - p.y) <= hitR) {
+            if (u.trenchSlot && Math.random() < 0.48 && p.kind === 'bullet') { hit = true; break; }
+            applyAnatomyDamage(u, p.dmg, p.kind === 'cannon');
+            hit = true;
+            break;
+          }
         }
       }
       if (hit || p.life <= 0) projectiles.splice(i, 1);
@@ -1094,6 +1361,30 @@ function drawFlag(sx, sy, scale, flagType) {
   }
 }
 
+function renderMinimap() {
+  mCtx.fillStyle = '#0c131d';
+  mCtx.fillRect(0, 0, 210, 114);
+  const sx = 210 / WORLD_W;
+  const sy = 114 / WORLD_H;
+
+  for (let tr of trenches) {
+    mCtx.fillStyle = '#78350f';
+    mCtx.fillRect(tr.x * sx - 1, tr.y * sy, 2, tr.h * sy);
+  }
+  for (let u of units) {
+    if (!u.alive) continue;
+    mCtx.fillStyle = u.side === 1 ? '#60a5fa' : '#f87171';
+    const r = u.type === 'vehicle' ? 3 : 1.7;
+    mCtx.fillRect(u.x * sx - r / 2, u.y * sy - r / 2, r, r);
+  }
+  // Рамка текущей камеры
+  mCtx.strokeStyle = 'rgba(255,255,255,0.45)';
+  mCtx.lineWidth = 1;
+  const vw = (W / cam.zoom) * sx;
+  const vh = (H / cam.zoom) * sy;
+  mCtx.strokeRect(cam.x * sx - vw / 2, cam.y * sy - vh / 2, vw, vh);
+}
+
 function renderBattle() {
   ctx.fillStyle = '#1f2d19';
   ctx.fillRect(0, 0, W, H);
@@ -1117,20 +1408,26 @@ function renderBattle() {
     ctx.beginPath(); ctx.moveTo(pTop.x, pTop.y); ctx.lineTo(pBot.x, pBot.y); ctx.stroke();
   }
 
+  for (let sb of sandbags) {
+    if (sb.hp <= 0) continue;
+    const p = worldToScreen(sb.x, sb.y);
+    ctx.fillStyle = '#a8a29e';
+    ctx.fillRect(p.x - 3 * p.scale, p.y - 6 * p.scale, 6 * p.scale, 12 * p.scale);
+  }
+
   for (let d of decals) {
     const p = worldToScreen(d.x, d.y);
     ctx.fillStyle = d.isCrater ? `rgba(18, 18, 18, ${d.alpha})` : `rgba(136, 14, 14, ${d.alpha})`;
     ctx.beginPath(); ctx.ellipse(p.x, p.y, d.r * p.scale, d.r * p.scale * (is3D ? 0.68 : 1), 0, 0, Math.PI * 2); ctx.fill();
   }
 
-  // Деревья и валуны на виде сверху
   for (let pr of props3D) {
     const p = worldToScreen(pr.x, pr.y);
     if (pr.kind === 'rock') {
       ctx.fillStyle = '#475569';
       ctx.beginPath(); ctx.ellipse(p.x, p.y, 10 * pr.scale * p.scale, 7 * pr.scale * p.scale, 0, 0, Math.PI * 2); ctx.fill();
     } else {
-      ctx.fillStyle = 'rgba(20, 48, 18, 0.75)';
+      ctx.fillStyle = 'rgba(20, 48, 18, 0.78)';
       ctx.beginPath(); ctx.arc(p.x, p.y - 12 * p.scale, 14 * pr.scale * p.scale, 0, Math.PI * 2); ctx.fill();
     }
   }
@@ -1244,6 +1541,13 @@ function renderBattle() {
     }
   }
 
+  // FPV-дроны
+  for (let dr of drones) {
+    const p = worldToScreen(dr.x, dr.y, dr.z);
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath(); ctx.arc(p.x, p.y, 4 * p.scale, 0, Math.PI * 2); ctx.fill();
+  }
+
   for (let pr of projectiles) {
     const p = worldToScreen(pr.x, pr.y, pr.z);
     if (pr.kind === 'bullet' || pr.kind === 'cannon') {
@@ -1263,15 +1567,39 @@ function renderBattle() {
     ctx.globalAlpha = 1;
   }
 
+  // Дымовая завеса
+  for (let sc of smokeClouds) {
+    const p = worldToScreen(sc.x, sc.y, 18);
+    ctx.fillStyle = 'rgba(203, 213, 225, 0.34)';
+    ctx.beginPath(); ctx.arc(p.x, p.y, sc.r * p.scale, 0, Math.PI * 2); ctx.fill();
+  }
+
+  renderMinimap();
   updateInspector();
 }
 
-// --- РЕАЛИСТИЧНАЯ 3D BODYCAM (ЖИВАЯ КАМЕРА + ПОВТОР СМЕРТИ) ---
+// --- РЕАЛИСТИЧНАЯ 3D BODYCAM + РУЧНОЕ УПРАВЛЕНИЕ ОТ 1-ГО ЛИЦА ---
 let bodycamActive = false;
 let bodycamIsLive = false;
 let bodycamUnit = null;
 let bodycamAnimId = null;
 let camShockIntensity = 0;
+let mouseFireDown = false;
+
+const kCanvasEl = document.getElementById('killcamCanvas');
+kCanvasEl.addEventListener('mousedown', () => { if (manualControl) mouseFireDown = true; });
+window.addEventListener('mouseup', () => { mouseFireDown = false; });
+kCanvasEl.addEventListener('mousemove', e => {
+  if (!manualControl || !bodycamActive || !bodycamUnit || !bodycamUnit.alive) return;
+  bodycamUnit.angle += e.movementX * 0.0045;
+});
+
+document.getElementById('btn-manual-control').onclick = (e) => {
+  manualControl = !manualControl;
+  e.target.textContent = manualControl ? '🎮 Ручное управление: ВКЛ (WASD + ЛКМ + G)' : '🎮 Взять управление (WASD + ЛКМ)';
+  e.target.className = manualControl ? 'btn-amber' : 'btn-green';
+  document.getElementById('crosshair').style.display = manualControl ? 'block' : 'none';
+};
 
 function shadeHex(hex, factor) {
   if (!hex || hex[0] !== '#') return hex;
@@ -1290,6 +1618,11 @@ function openBodycamView(unit, liveMode = false) {
   bodycamIsLive = liveMode;
   bodycamUnit = unit;
   camShockIntensity = 0;
+  manualControl = false;
+  document.getElementById('crosshair').style.display = 'none';
+  document.getElementById('btn-manual-control').style.display = liveMode ? 'inline-block' : 'none';
+  document.getElementById('btn-manual-control').textContent = '🎮 Взять управление (WASD + ЛКМ)';
+  document.getElementById('btn-manual-control').className = 'btn-green';
 
   if (!liveMode) {
     paused = true;
@@ -1301,19 +1634,15 @@ function openBodycamView(unit, liveMode = false) {
 
   const overlay = document.getElementById('killcam-overlay');
   overlay.style.display = 'block';
-  const kCanvas = document.getElementById('killcamCanvas');
-  const kCtx = kCanvas.getContext('2d');
-  kCanvas.width = window.innerWidth;
-  kCanvas.height = window.innerHeight;
+  const kCtx = kCanvasEl.getContext('2d');
+  kCanvasEl.width = window.innerWidth;
+  kCanvasEl.height = window.innerHeight;
 
   document.getElementById('btn-replay-killcam').style.display = liveMode ? 'none' : 'inline-block';
   document.getElementById('btn-next-cam').style.display = liveMode ? 'inline-block' : 'none';
 
   const frames = liveMode ? [] : unit.deathReplayFrames;
-  let frameIdx = 0;
-  let tick = 0;
-  let impactPlayed = false;
-  let liveDeathCounter = 0;
+  let frameIdx = 0, tick = 0, impactPlayed = false, liveDeathCounter = 0;
 
   let deathFrameIndex = liveMode ? -1 : frames.findIndex(s => {
     const u = s.units.find(x => x.id === unit.id);
@@ -1322,10 +1651,7 @@ function openBodycamView(unit, liveMode = false) {
   if (!liveMode && deathFrameIndex === -1) deathFrameIndex = Math.max(0, frames.length - 4);
 
   function resetReplay() {
-    frameIdx = 0;
-    tick = 0;
-    impactPlayed = false;
-    liveDeathCounter = 0;
+    frameIdx = 0; tick = 0; impactPlayed = false; liveDeathCounter = 0;
   }
   resetReplay();
   document.getElementById('btn-replay-killcam').onclick = resetReplay;
@@ -1341,8 +1667,7 @@ function openBodycamView(unit, liveMode = false) {
 
   function renderBodycamFrame() {
     if (!bodycamActive) return;
-    const KW = kCanvas.width;
-    const KH = kCanvas.height;
+    const KW = kCanvasEl.width, KH = kCanvasEl.height;
 
     const snap = bodycamIsLive ? buildLiveSnapshot() : frames[Math.min(frameIdx, frames.length - 1)];
     const me = snap.units.find(u => u.id === bodycamUnit.id) || snap.units[0];
@@ -1367,43 +1692,35 @@ function openBodycamView(unit, liveMode = false) {
       playCameraImpactSound();
     }
 
-    // Обновление HUD телеметрии нашлемной камеры
     const nowTime = new Date().toTimeString().split(' ')[0];
     const bpm = !me.alive ? 0 : (me.downed ? 178 : (me.moving ? 148 : 112));
     document.getElementById('killcam-title').innerHTML = signalLost
       ? `<span style="color:#ef4444">■</span> AXON BODY 3 — CAM #${me.id} [NO SIGNAL]`
-      : `<span class="rec-dot">●</span> AXON BODY 3 — CAM #${me.id} | ${nowTime} ${bodycamIsLive ? '[LIVE]' : '[REC]'}`;
+      : `<span class="rec-dot">●</span> AXON BODY 3 — CAM #${me.id} | ${nowTime} ${manualControl ? '[MANUAL]' : (bodycamIsLive ? '[LIVE]' : '[REC]')}`;
     document.getElementById('killcam-telemetry').innerHTML = `
       UNIT: #${me.id} (${me.gender === 'f' ? 'F' : 'M'}) | HP: ${Math.max(0, Math.ceil(me.hp))}/${me.maxHp}<br>
-      BPM: ${bpm} | LENS: 140° WIDE | BAT: 84%
+      BPM: ${bpm} | LENS: 140° WIDE | ${manualControl ? 'WASD — ХОДЬБА, ЛКМ — ОГОНЬ, G — ГРАНАТА' : 'OPTICS: 3D'}
     `;
     document.getElementById('killcam-subtitle').textContent = bodycamIsLive
       ? (me.alive ? `Прямая трансляция — ${bodycamUnit.faction.name}` : `Боец погиб: ${bodycamUnit.deathCause}`)
       : `Запись последних секунд — ${bodycamUnit.deathCause}`;
 
     if (signalLost) {
-      kCtx.fillStyle = '#07090c';
-      kCtx.fillRect(0, 0, KW, KH);
+      kCtx.fillStyle = '#07090c'; kCtx.fillRect(0, 0, KW, KH);
       for (let i = 0; i < 520; i++) {
-        const rx = Math.random() * KW, ry = Math.random() * KH;
-        const rw = 2 + Math.random() * 55, rh = 1 + Math.random() * 3;
         const v = Math.floor(Math.random() * 95);
         kCtx.fillStyle = `rgb(${v},${v},${v})`;
-        kCtx.fillRect(rx, ry, rw, rh);
+        kCtx.fillRect(Math.random() * KW, Math.random() * KH, 2 + Math.random() * 55, 2);
       }
-      kCtx.fillStyle = 'rgba(220, 38, 38, 0.9)';
-      kCtx.font = 'bold 26px Consolas, monospace';
-      kCtx.textAlign = 'center';
+      kCtx.fillStyle = 'rgba(220, 38, 38, 0.9)'; kCtx.font = 'bold 26px Consolas, monospace'; kCtx.textAlign = 'center';
       kCtx.fillText('NO SIGNAL // СВЯЗЬ С КАМЕРОЙ ПОТЕРЯНА', KW / 2, KH / 2 - 12);
-      kCtx.fillStyle = '#94a3b8';
-      kCtx.font = '15px Consolas, monospace';
+      kCtx.fillStyle = '#94a3b8'; kCtx.font = '15px Consolas, monospace';
       kCtx.fillText(`[ БОЕЦ #${bodycamUnit.id} — ${bodycamUnit.deathCause.toUpperCase()} ]`, KW / 2, KH / 2 + 20);
       kCtx.textAlign = 'left';
       bodycamAnimId = requestAnimationFrame(renderBodycamFrame);
       return;
     }
 
-    // --- ФИЗИКА НАШЛЕМНОЙ КАМЕРЫ (С ДЫХАНИЕМ, ШАГАМИ, УДАРНОЙ ВОЛНОЙ И ПАДЕНИЕМ) ---
     const breath = framesSinceDeath === 0 ? Math.sin(tick * 0.08) * 0.22 : 0;
     const walkBob = (me.moving && framesSinceDeath === 0) ? Math.sin(tick * 0.42) * 0.95 : 0;
     const walkSway = (me.moving && framesSinceDeath === 0) ? Math.cos(tick * 0.21) * 0.026 : 0;
@@ -1423,7 +1740,6 @@ function openBodycamView(unit, liveMode = false) {
     const cosPitch = Math.cos(camPitch), sinPitch = Math.sin(camPitch);
     const fov = KW * 0.74;
 
-    // 3D-проекция с лёгкой широкоугольной дисторсией объектива Bodycam
     function project3DPoint(wx, wy, wz) {
       const dx = wx - me.x, dy = wy - me.y, dz = wz - camZ;
       const forward = dx * cosYaw + dy * sinYaw;
@@ -1434,7 +1750,6 @@ function openBodycamView(unit, liveMode = false) {
 
       let nx = right / depth;
       let ny = up / depth;
-      // Эффект широкоугольной линзы (бочкообразная дисторсия по краям кадра)
       const r2 = nx * nx + ny * ny;
       const distort = 1 - Math.min(0.22, r2 * 0.085);
       nx *= distort;
@@ -1452,10 +1767,8 @@ function openBodycamView(unit, liveMode = false) {
 
     const polyList = [];
     function pushQuad3D(p1, p2, p3, p4, color) {
-      const s1 = project3DPoint(p1.x, p1.y, p1.z);
-      const s2 = project3DPoint(p2.x, p2.y, p2.z);
-      const s3 = project3DPoint(p3.x, p3.y, p3.z);
-      const s4 = project3DPoint(p4.x, p4.y, p4.z);
+      const s1 = project3DPoint(p1.x, p1.y, p1.z), s2 = project3DPoint(p2.x, p2.y, p2.z);
+      const s3 = project3DPoint(p3.x, p3.y, p3.z), s4 = project3DPoint(p4.x, p4.y, p4.z);
       if (!s1 || !s2 || !s3 || !s4) return;
       const avgDepth = (s1.depth + s2.depth + s3.depth + s4.depth) * 0.25;
       if (avgDepth > 1600) return;
@@ -1463,14 +1776,10 @@ function openBodycamView(unit, liveMode = false) {
     }
 
     function addOrientedBox3D(ox, oy, oz, ang, tilt, x0, x1, y0, y1, z0, z1, baseColor) {
-      const v000 = localToWorld(ox, oy, oz, ang, x0, y0, z0, tilt);
-      const v100 = localToWorld(ox, oy, oz, ang, x1, y0, z0, tilt);
-      const v110 = localToWorld(ox, oy, oz, ang, x1, y1, z0, tilt);
-      const v010 = localToWorld(ox, oy, oz, ang, x0, y1, z0, tilt);
-      const v001 = localToWorld(ox, oy, oz, ang, x0, y0, z1, tilt);
-      const v101 = localToWorld(ox, oy, oz, ang, x1, y0, z1, tilt);
-      const v111 = localToWorld(ox, oy, oz, ang, x1, y1, z1, tilt);
-      const v011 = localToWorld(ox, oy, oz, ang, x0, y1, z1, tilt);
+      const v000 = localToWorld(ox, oy, oz, ang, x0, y0, z0, tilt), v100 = localToWorld(ox, oy, oz, ang, x1, y0, z0, tilt);
+      const v110 = localToWorld(ox, oy, oz, ang, x1, y1, z0, tilt), v010 = localToWorld(ox, oy, oz, ang, x0, y1, z0, tilt);
+      const v001 = localToWorld(ox, oy, oz, ang, x0, y0, z1, tilt), v101 = localToWorld(ox, oy, oz, ang, x1, y0, z1, tilt);
+      const v111 = localToWorld(ox, oy, oz, ang, x1, y1, z1, tilt), v011 = localToWorld(ox, oy, oz, ang, x0, y1, z1, tilt);
       pushQuad3D(v001, v101, v111, v011, shadeHex(baseColor, 1.2));
       pushQuad3D(v100, v110, v111, v101, shadeHex(baseColor, 0.92));
       pushQuad3D(v010, v000, v001, v011, shadeHex(baseColor, 0.84));
@@ -1479,31 +1788,22 @@ function openBodycamView(unit, liveMode = false) {
     }
 
     kCtx.save();
-    kCtx.translate(KW / 2, KH / 2);
-    kCtx.rotate(camRoll);
-    kCtx.translate(-KW / 2, -KH / 2);
+    kCtx.translate(KW / 2, KH / 2); kCtx.rotate(camRoll); kCtx.translate(-KW / 2, -KH / 2);
 
     const farGround = project3DPoint(me.x + cosYaw * 1550, me.y + sinYaw * 1550, 0);
     const horizonY = farGround ? farGround.y : (KH / 2 + Math.tan(camPitch) * fov);
 
-    // Атмосферное небо с дымкой
     const skyGrad = kCtx.createLinearGradient(0, -KH, 0, horizonY);
-    skyGrad.addColorStop(0, '#0f172a');
-    skyGrad.addColorStop(0.55, '#334155');
-    skyGrad.addColorStop(0.92, '#64748b');
-    skyGrad.addColorStop(1, '#94a3b8');
+    skyGrad.addColorStop(0, '#0f172a'); skyGrad.addColorStop(0.55, '#334155');
+    skyGrad.addColorStop(0.92, '#64748b'); skyGrad.addColorStop(1, '#94a3b8');
     kCtx.fillStyle = skyGrad;
     kCtx.fillRect(-KW * 1.5, -KH * 1.5, KW * 4, horizonY + KH * 1.5);
 
-    // Земля с градиентом глубины
     const groundGrad = kCtx.createLinearGradient(0, horizonY, 0, KH * 2.5);
-    groundGrad.addColorStop(0, '#263b1e');
-    groundGrad.addColorStop(0.25, '#1c2e16');
-    groundGrad.addColorStop(1, '#0d170a');
+    groundGrad.addColorStop(0, '#263b1e'); groundGrad.addColorStop(0.25, '#1c2e16'); groundGrad.addColorStop(1, '#0d170a');
     kCtx.fillStyle = groundGrad;
     kCtx.fillRect(-KW * 1.5, horizonY, KW * 4, KH * 3);
 
-    // Полосы рельефа и кочки травы на земле для острого чувства скорости и дистанции
     kCtx.strokeStyle = 'rgba(255, 255, 255, 0.045)';
     kCtx.lineWidth = 1;
     const startGridX = Math.floor((me.x - 1000) / 100) * 100;
@@ -1517,33 +1817,32 @@ function openBodycamView(unit, liveMode = false) {
       if (a && b) { kCtx.beginPath(); kCtx.moveTo(a.x, a.y); kCtx.lineTo(b.x, b.y); kCtx.stroke(); }
     }
 
-    // 3D-деревья и валуны на карте
     for (let pr of props3D) {
       if (Math.hypot(pr.x - me.x, pr.y - me.y) > 1300) continue;
       const s = pr.scale;
       if (pr.kind === 'rock') {
         addOrientedBox3D(pr.x, pr.y, 0, 0.4, 0, -9*s, 9*s, -7*s, 7*s, 0, 7*s, '#475569');
       } else {
-        // Ствол и ярусы кроны
         addOrientedBox3D(pr.x, pr.y, 0, 0, 0, -3*s, 3*s, -3*s, 3*s, 0, 26*s, '#451a03');
         addOrientedBox3D(pr.x, pr.y, 0, 0.3, 0, -16*s, 16*s, -16*s, 16*s, 22*s, 38*s, '#14532d');
         addOrientedBox3D(pr.x, pr.y, 0, 0.8, 0, -11*s, 11*s, -11*s, 11*s, 36*s, 50*s, '#166534');
       }
     }
 
-    // Объёмные 3D-траншеи с мешками с песком
     for (let tr of trenches) {
       if (Math.abs(tr.x - me.x) > 1300) continue;
       addOrientedBox3D(tr.x, tr.y + tr.h / 2, 0, 0, 0, -15, -7, -tr.h / 2, tr.h / 2, 0, 5.2, '#3b2818');
       addOrientedBox3D(tr.x, tr.y + tr.h / 2, 0, 0, 0, 7, 15, -tr.h / 2, tr.h / 2, 0, 5.2, '#3b2818');
       addOrientedBox3D(tr.x, tr.y + tr.h / 2, 0, 0, 0, -7, 7, -tr.h / 2, tr.h / 2, 0, 0.3, '#120c07');
-      // Мешки с песком вдоль бруствера
-      for (let sy = tr.y + 15; sy < tr.y + tr.h - 15; sy += 36) {
-        addOrientedBox3D(tr.x + (tr.side === 1 ? 10 : -10), sy, 5.2, 0, 0, -3.5, 3.5, -11, 11, 0, 3.2, '#a8a29e');
+    }
+
+    if (snap.sandbags) {
+      for (let sb of snap.sandbags) {
+        if (Math.hypot(sb.x - me.x, sb.y - me.y) > 900) continue;
+        addOrientedBox3D(sb.x, sb.y, 5.2, 0, 0, -3.5, 3.5, -11, 11, 0, 3.4, '#a8a29e');
       }
     }
 
-    // Воронки и кровь на земле
     for (let d of snap.decals) {
       if (Math.hypot(d.x - me.x, d.y - me.y) > 950) continue;
       const r = d.r;
@@ -1554,7 +1853,6 @@ function openBodycamView(unit, liveMode = false) {
       );
     }
 
-    // Отлетевшие 3D-фрагменты на земле
     if (snap.severed) {
       for (let sp of snap.severed) {
         if (Math.hypot(sp.x - me.x, sp.y - me.y) > 700) continue;
@@ -1562,7 +1860,13 @@ function openBodycamView(unit, liveMode = false) {
       }
     }
 
-    // 3D-модели бойцов, бронетехники и артиллерии
+    if (snap.drones) {
+      for (let dr of snap.drones) {
+        if (Math.hypot(dr.x - me.x, dr.y - me.y) > 1200) continue;
+        addOrientedBox3D(dr.x, dr.y, dr.z, dr.angle, 0, -4, 4, -4, 4, 0, 2, '#facc15');
+      }
+    }
+
     const shouts3D = [];
     for (let ou of snap.units) {
       if (ou.id === me.id) continue;
@@ -1608,9 +1912,7 @@ function openBodycamView(unit, liveMode = false) {
       }
 
       if (bState.head !== 'severed') {
-        if (ou.gender === 'f') {
-          addOrientedBox3D(ou.x, ou.y, baseOz, ou.angle, tilt, -3.4, -1.8, -2.1, 2.1, 13.5, 17.5, '#451a03');
-        }
+        if (ou.gender === 'f') addOrientedBox3D(ou.x, ou.y, baseOz, ou.angle, tilt, -3.4, -1.8, -2.1, 2.1, 13.5, 17.5, '#451a03');
         addOrientedBox3D(ou.x, ou.y, baseOz, ou.angle, tilt, -2.2, 2.2, -2.2, 2.2, 15.2, 18.8, '#f3cfa4');
         addOrientedBox3D(ou.x, ou.y, baseOz, ou.angle, tilt, -2.6, 2.6, -2.6, 2.6, 17.6, 19.8, ou.helmColor);
       } else {
@@ -1681,14 +1983,13 @@ function openBodycamView(unit, liveMode = false) {
       kCtx.fillText(sh.text, sh.x - tw / 2, sh.y);
     }
 
-    // --- ДЕТАЛИЗИРОВАННОЕ 3D-ОРУЖИЕ В РУКАХ БОЙЦА (С ОТДАЧЕЙ И ПРИЦЕЛОМ) ---
+    // 3D-оружие в руках от 1-го лица
     if (framesSinceDeath < 5 && !me.isMedic) {
       const recoil = me.shootFlash > 0 ? 14 : 0;
       const gunDrop = framesSinceDeath * 36;
       const gunBobX = walkSway * 240 + recoil * 0.3;
       const gunBobY = walkBob * 9 + recoil;
 
-      // Рука на цевье
       kCtx.fillStyle = me.bodyColor;
       kCtx.beginPath();
       kCtx.moveTo(KW * 0.44 + gunBobX, KH + 20 + gunDrop);
@@ -1697,7 +1998,6 @@ function openBodycamView(unit, liveMode = false) {
       kCtx.lineTo(KW * 0.49 + gunBobX, KH + 20 + gunDrop);
       kCtx.fill();
 
-      // Ствольная коробка и приклад
       kCtx.fillStyle = me.era === 'napoleon' ? '#78350f' : '#1e293b';
       kCtx.beginPath();
       kCtx.moveTo(KW * 0.57 + gunBobX, KH + 20 + gunDrop);
@@ -1706,20 +2006,16 @@ function openBodycamView(unit, liveMode = false) {
       kCtx.lineTo(KW * 0.65 + gunBobX, KH + 20 + gunDrop);
       kCtx.fill();
 
-      // Ствол и газоотводная трубка
       kCtx.fillStyle = '#0f172a';
       kCtx.fillRect(KW * 0.526 + gunBobX, KH * 0.635 + gunBobY + gunDrop, 7, 34);
 
-      // Коллиматорный прицел (для современной эпохи)
       if (me.era === 'modern') {
-        kCtx.strokeStyle = '#334155';
-        kCtx.lineWidth = 3;
+        kCtx.strokeStyle = '#334155'; kCtx.lineWidth = 3;
         kCtx.strokeRect(KW * 0.52 + gunBobX, KH * 0.655 + gunBobY + gunDrop, 19, 13);
         kCtx.fillStyle = '#ef4444';
         kCtx.beginPath(); kCtx.arc(KW * 0.5295 + gunBobX, KH * 0.661 + gunBobY + gunDrop, 1.8, 0, Math.PI * 2); kCtx.fill();
       }
 
-      // Вспышка и пороховой дым при выстреле
       if (me.shootFlash > 0) {
         const flashGrad = kCtx.createRadialGradient(
           KW * 0.53 + gunBobX, KH * 0.63 + gunBobY + gunDrop, 4,
@@ -1735,7 +2031,6 @@ function openBodycamView(unit, liveMode = false) {
 
     kCtx.restore();
 
-    // Реалистичная виньетка широкоугольного объектива Bodycam + рамка-бленда
     const gradVig = kCtx.createRadialGradient(KW / 2, KH / 2, KW * 0.34, KW / 2, KH / 2, KW * 0.66);
     gradVig.addColorStop(0, 'rgba(0,0,0,0)');
     gradVig.addColorStop(0.85, 'rgba(0,0,0,0.42)');
@@ -1743,7 +2038,6 @@ function openBodycamView(unit, liveMode = false) {
     kCtx.fillStyle = gradVig;
     kCtx.fillRect(0, 0, KW, KH);
 
-    // Красная пелена при ранении / ударной волне / смерти
     const woundAlpha = me.hp < me.maxHp * 0.5 ? (1 - me.hp / (me.maxHp * 0.5)) * 0.28 : 0;
     const totalRed = Math.min(0.68, woundAlpha + camShockIntensity * 0.25 + (framesSinceDeath > 0 ? 0.22 + fallT * 0.42 : 0));
     if (totalRed > 0.01) {
@@ -1767,6 +2061,7 @@ function openBodycamView(unit, liveMode = false) {
 
 document.getElementById('btn-close-killcam').onclick = () => {
   bodycamActive = false;
+  manualControl = false;
   if (bodycamAnimId) cancelAnimationFrame(bodycamAnimId);
   document.getElementById('killcam-overlay').style.display = 'none';
 };
@@ -1904,7 +2199,6 @@ document.getElementById('btn-pause').onclick = (e) => { paused = !paused; e.targ
 document.getElementById('btn-view').onclick = (e) => { is3D = !is3D; e.target.textContent = is3D ? 'Вид: 3D' : 'Вид: 2D'; };
 document.getElementById('btn-sound').onclick = (e) => { soundEnabled = !soundEnabled; e.target.textContent = soundEnabled ? 'Звук: ВКЛ' : 'Звук: ВЫКЛ'; };
 document.getElementById('btn-shouts').onclick = (e) => { shoutsEnabled = !shoutsEnabled; e.target.textContent = shoutsEnabled ? 'Крики: ВКЛ' : 'Крики: ВЫКЛ'; };
-document.getElementById('btn-reset-cam').onclick = () => { cam = { x: WORLD_W / 2, y: WORLD_H / 2, zoom: 0.68 }; };
 
 function loop() {
   updateSimulation();
