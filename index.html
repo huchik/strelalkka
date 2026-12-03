@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<title>Тактический Симулятор Сражений v14.0 — Realism Mode & 60 FPS</title>
+<title>Тактический Симулятор Сражений v16.0 — Realism Default & 16+ Features</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
   body {
@@ -79,6 +79,24 @@
     font-size: 11px;
     z-index: 14;
   }
+  .morale-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: #1a2230;
+    padding: 2px 7px;
+    border-radius: 5px;
+    border: 1px solid #334155;
+  }
+  .morale-bar {
+    width: 58px;
+    height: 7px;
+    background: #0f172a;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .morale-fill-1 { height: 100%; background: #3b82f6; width: 100%; transition: width 0.25s; }
+  .morale-fill-2 { height: 100%; background: #ef4444; width: 100%; transition: width 0.25s; }
 
   #canvas-wrap {
     position: relative;
@@ -97,9 +115,10 @@
   #stats-hud {
     margin-left: auto;
     font-weight: bold;
-    font-size: 13px;
+    font-size: 12px;
     display: flex;
     gap: 10px;
+    align-items: center;
   }
   .s1-text { color: #60a5fa; }
   .s2-text { color: #f87171; }
@@ -113,10 +132,10 @@
     gap: 4px;
     pointer-events: none;
     z-index: 12;
-    max-width: 350px;
+    max-width: 360px;
   }
   .kf-item {
-    background: rgba(15, 20, 28, 0.85);
+    background: rgba(15, 20, 28, 0.86);
     border-left: 3px solid #ef4444;
     padding: 4px 8px;
     border-radius: 4px;
@@ -142,7 +161,7 @@
     position: absolute;
     bottom: 14px;
     left: 14px;
-    width: 380px;
+    width: 390px;
     background: rgba(18, 22, 30, 0.96);
     border: 1px solid #4b5563;
     border-radius: 10px;
@@ -220,7 +239,7 @@
     font-size: 11px;
     margin: 2px 2px 0 0;
   }
-  #btn-killcam, #btn-live-bodycam, #btn-invuln, #btn-execute-ally {
+  #inspector button.insp-action {
     width: 100%;
     margin-top: 6px;
     padding: 7px;
@@ -381,7 +400,7 @@
   <div class="faction-panel f1-border">
     <strong class="s1-text">С1:</strong>
     <select id="f1-select"></select>
-    <span>Пех:</span><input type="number" id="f1-inf" value="42" min="0" max="400">
+    <span>Пех:</span><input type="number" id="f1-inf" value="200" min="0" max="400">
     <span>Тех:</span><input type="number" id="f1-veh" value="3" min="0" max="100">
     <span>Арт:</span><input type="number" id="f1-art" value="2" min="0" max="100">
     <button id="btn-god-s1" class="btn-god">🛡️ Бог С1</button>
@@ -390,7 +409,7 @@
   <div class="faction-panel f2-border">
     <strong class="s2-text">С2:</strong>
     <select id="f2-select"></select>
-    <span>Пех:</span><input type="number" id="f2-inf" value="42" min="0" max="400">
+    <span>Пех:</span><input type="number" id="f2-inf" value="200" min="0" max="400">
     <span>Тех:</span><input type="number" id="f2-veh" value="3" min="0" max="100">
     <span>Арт:</span><input type="number" id="f2-art" value="2" min="0" max="100">
     <button id="btn-god-s2" class="btn-god">🛡️ Бог С2</button>
@@ -407,7 +426,9 @@
   </label>
 
   <button id="btn-view" class="btn-amber">Вид: 3D</button>
-  <button id="btn-realism" class="btn-dark btn-realism">🩸 Реализм: ВЫКЛ</button>
+  <button id="btn-realism" class="btn-realism active">🩸 Реализм: ВКЛ</button>
+  <button id="btn-gore-level" class="btn-red">💉 Кровь: Жесть</button>
+  <button id="btn-ap-ammo" class="btn-dark">🛡️ Бронебой: ВЫКЛ</button>
   <button id="btn-weather" class="btn-dark">☀️ День</button>
   <button id="btn-slowmo" class="btn-cyan">⏱ Slow-Mo: ВЫКЛ</button>
   <button id="btn-sound" class="btn-purple">Звук: ВКЛ</button>
@@ -421,6 +442,7 @@
   <div id="stats-hud">
     <span class="s1-text" id="hud-s1">С1: 0</span>
     <span class="s2-text" id="hud-s2">С2: 0</span>
+    <span id="hud-losses" style="color:#94a3b8;font-size:11px;">Потери: 0 / 0</span>
   </div>
 </div>
 
@@ -433,6 +455,15 @@
   <button id="btn-supply" class="btn-green">📦 Сброс аптечек и БК</button>
   <button id="btn-smoke" class="btn-cyan">💨 Дымовая завеса</button>
   <button id="btn-fury" class="btn-red">🔥 Ярость (огонь x2)</button>
+  <button id="btn-follow-selected" class="btn-dark">🎥 Следить: ВЫКЛ</button>
+  <button id="btn-focus-ace" class="btn-amber">⚡ Камера на лидера</button>
+  <button id="btn-center-cam" class="btn-dark">🎯 Центр (Мамаев курган)</button>
+  <div class="morale-wrap">
+    <span class="s1-text">Мораль С1</span>
+    <div class="morale-bar"><div id="morale-fill-1" class="morale-fill-1"></div></div>
+    <span class="s2-text">С2</span>
+    <div class="morale-bar"><div id="morale-fill-2" class="morale-fill-2"></div></div>
+  </div>
   <button id="btn-nuke" class="btn-purple" style="margin-left:auto;">☢️ Тактический заряд</button>
 </div>
 
@@ -450,10 +481,10 @@
       <canvas id="body-diagram" width="110" height="175"></canvas>
       <div id="inspector-info"></div>
     </div>
-    <button id="btn-invuln" class="btn-god">🛡️ Выдать неуязвимость</button>
-    <button id="btn-execute-ally" class="btn-amber">🔫 Приказать расстрелять (за панику)</button>
-    <button id="btn-live-bodycam" class="btn-green">🎥 3D Камера бойца (Live / WASD)</button>
-    <button id="btn-killcam" class="btn-red">📼 Запись момента гибели (3D Bodycam)</button>
+    <button id="btn-invuln" class="btn-god insp-action">🛡️ Выдать неуязвимость</button>
+    <button id="btn-execute-ally" class="btn-amber insp-action">🔫 Приказать расстрелять (за панику)</button>
+    <button id="btn-live-bodycam" class="btn-green insp-action">🎥 3D Камера бойца (Live / WASD)</button>
+    <button id="btn-killcam" class="btn-red insp-action">📼 Запись момента гибели (3D Bodycam)</button>
   </div>
 
   <div id="meme-modal" class="modal-backdrop">
@@ -604,12 +635,16 @@ Object.entries(FACTIONS).forEach(([k, v]) => {
   f1Sel.add(new Option(v.name, k));
   f2Sel.add(new Option(v.name, k));
 });
-f2Sel.value = 'nato_mod';
+f1Sel.value = 'ussr_ww2';
+f2Sel.value = 'ger_ww2';
 
 let audioCtx = null;
 let soundEnabled = true;
 let shoutsEnabled = true;
-let realismMode = false;
+let realismMode = true;
+let extremeGore = true;
+let armorPiercingMode = false;
+let followSelectedUnit = false;
 
 function initAudio() {
   if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -622,11 +657,12 @@ function playShot(type) {
   const now = audioCtx.currentTime;
   const osc = audioCtx.createOscillator();
   const gain = audioCtx.createGain();
+  const volMul = (realismMode && camShockIntensity > 0.1) ? 0.55 : 1.0;
   if (type === 'artillery') {
     osc.type = 'sawtooth';
     osc.frequency.setValueAtTime(110, now);
     osc.frequency.exponentialRampToValueAtTime(28, now + 0.45);
-    gain.gain.setValueAtTime(0.16, now);
+    gain.gain.setValueAtTime(0.16 * volMul, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
     osc.connect(gain); gain.connect(audioCtx.destination);
     osc.start(now); osc.stop(now + 0.45);
@@ -634,7 +670,7 @@ function playShot(type) {
     osc.type = 'sawtooth';
     osc.frequency.setValueAtTime(260, now);
     osc.frequency.exponentialRampToValueAtTime(85, now + 0.32);
-    gain.gain.setValueAtTime(0.13, now);
+    gain.gain.setValueAtTime(0.13 * volMul, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
     osc.connect(gain); gain.connect(audioCtx.destination);
     osc.start(now); osc.stop(now + 0.32);
@@ -642,7 +678,7 @@ function playShot(type) {
     osc.type = 'sawtooth';
     osc.frequency.setValueAtTime(140, now);
     osc.frequency.linearRampToValueAtTime(95, now + 0.16);
-    gain.gain.setValueAtTime(0.05, now);
+    gain.gain.setValueAtTime(0.05 * volMul, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
     osc.connect(gain); gain.connect(audioCtx.destination);
     osc.start(now); osc.stop(now + 0.16);
@@ -650,7 +686,7 @@ function playShot(type) {
     osc.type = 'square';
     osc.frequency.setValueAtTime(190, now);
     osc.frequency.exponentialRampToValueAtTime(55, now + 0.14);
-    gain.gain.setValueAtTime(0.07, now);
+    gain.gain.setValueAtTime(0.07 * volMul, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
     osc.connect(gain); gain.connect(audioCtx.destination);
     osc.start(now); osc.stop(now + 0.14);
@@ -658,7 +694,7 @@ function playShot(type) {
     osc.type = 'sawtooth';
     osc.frequency.setValueAtTime(420, now);
     osc.frequency.linearRampToValueAtTime(640, now + 0.18);
-    gain.gain.setValueAtTime(0.04, now);
+    gain.gain.setValueAtTime(0.04 * volMul, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
     osc.connect(gain); gain.connect(audioCtx.destination);
     osc.start(now); osc.stop(now + 0.18);
@@ -682,7 +718,7 @@ function playShot(type) {
     osc.type = 'triangle';
     osc.frequency.setValueAtTime(340 + Math.random()*120, now);
     osc.frequency.exponentialRampToValueAtTime(75, now + 0.08);
-    gain.gain.setValueAtTime(0.03, now);
+    gain.gain.setValueAtTime(0.03 * volMul, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
     osc.connect(gain); gain.connect(audioCtx.destination);
     osc.start(now); osc.stop(now + 0.08);
@@ -710,7 +746,7 @@ function playExplosion(big = false) {
   if (!soundEnabled) return;
   initAudio();
   const now = audioCtx.currentTime;
-  const dur = big ? 1.1 : 0.5;
+  const dur = big ? 1.15 : 0.52;
   const bufferSize = audioCtx.sampleRate * dur;
   const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
   const data = buffer.getChannelData(0);
@@ -719,9 +755,9 @@ function playExplosion(big = false) {
   noise.buffer = buffer;
   const filter = audioCtx.createBiquadFilter();
   filter.type = 'lowpass';
-  filter.frequency.setValueAtTime(big ? 240 : 360, now);
+  filter.frequency.setValueAtTime(big ? 220 : 340, now);
   const gain = audioCtx.createGain();
-  gain.gain.setValueAtTime(big ? 0.35 : 0.22, now);
+  gain.gain.setValueAtTime(big ? 0.36 : 0.22, now);
   gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
   noise.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
   noise.start(now);
@@ -787,12 +823,43 @@ const MAX_HISTORY = 85;
 let manualControl = false;
 const keysPressed = {};
 window.addEventListener('keydown', e => {
+  if (['INPUT', 'SELECT'].includes(document.activeElement.tagName)) return;
   keysPressed[e.code] = true;
   if (manualControl && bodycamActive && bodycamUnit && bodycamUnit.alive && e.code === 'KeyG') {
     throwManualGrenade(bodycamUnit);
   }
+  if (!bodycamActive) {
+    if (e.code === 'Space') { e.preventDefault(); togglePause(); }
+    else if (e.code === 'KeyR') spawnWave(true);
+    else if (e.code === 'KeyM') toggleRealismMode();
+    else if (e.code === 'KeyC') centerCameraOnHill();
+  }
 });
 window.addEventListener('keyup', e => { keysPressed[e.code] = false; });
+
+function togglePause() {
+  paused = !paused;
+  document.getElementById('btn-pause').textContent = paused ? 'Продолжить' : 'Пауза';
+}
+
+function toggleRealismMode() {
+  realismMode = !realismMode;
+  const btn = document.getElementById('btn-realism');
+  btn.classList.toggle('active', realismMode);
+  btn.textContent = realismMode ? '🩸 Реализм: ВКЛ' : '🩸 Реализм: ВЫКЛ';
+}
+
+function centerCameraOnHill() {
+  followSelectedUnit = false;
+  document.getElementById('btn-follow-selected').textContent = '🎥 Следить: ВЫКЛ';
+  cam.x = WORLD_W / 2;
+  cam.y = WORLD_H / 2;
+  cam.zoom = 0.72;
+}
+
+function isOnMamayevHill(x, y) {
+  return Math.hypot(x - WORLD_W / 2, y - WORLD_H / 2) <= 220;
+}
 
 function pushKillfeed(text, color = '#ef4444') {
   const kf = document.getElementById('killfeed');
@@ -829,23 +896,27 @@ function splatterBloodOnUnit(u, count = 3) {
   if (!u || u.type !== 'infantry') return;
   if (!u.bloodStains) u.bloodStains = [];
   const zones = ['torso', 'head', 'lArm', 'rArm', 'lLeg', 'rLeg'];
-  for (let i = 0; i < count; i++) {
-    if (u.bloodStains.length >= 24) u.bloodStains.shift();
+  const actualCount = extremeGore ? Math.ceil(count * 1.45) : count;
+  const maxStains = extremeGore ? 36 : 22;
+  for (let i = 0; i < actualCount; i++) {
+    if (u.bloodStains.length >= maxStains) u.bloodStains.shift();
     u.bloodStains.push({
       zone: zones[Math.floor(Math.random() * zones.length)],
       ox: (Math.random() - 0.5) * 6,
       oy: (Math.random() - 0.5) * 7,
-      r: 1.2 + Math.random() * 2.1
+      r: (1.3 + Math.random() * 2.2) * (extremeGore ? 1.2 : 1.0)
     });
   }
 }
 
 function splatterNearbyUnits(x, y, radius = 58, intensity = 3) {
+  const effRadius = extremeGore ? radius * 1.3 : radius;
+  const effIntensity = extremeGore ? intensity * 1.4 : intensity;
   for (let other of units) {
     if (other.alive && other.type === 'infantry') {
       const d = Math.hypot(other.x - x, other.y - y);
-      if (d <= radius) {
-        splatterBloodOnUnit(other, Math.max(1, Math.round(intensity * (1 - d / (radius + 10)))));
+      if (d <= effRadius) {
+        splatterBloodOnUnit(other, Math.max(1, Math.round(effIntensity * (1 - d / (effRadius + 10)))));
       }
     }
   }
@@ -949,10 +1020,11 @@ function buildEnvironment() {
       });
     });
   }
-  for (let i = 0; i < 38; i++) {
+  for (let i = 0; i < 42; i++) {
     const px = 220 + Math.random() * (WORLD_W - 440);
     const py = 80 + Math.random() * (WORLD_H - 160);
     if (Math.abs(px - 720) < 48 || Math.abs(px - (WORLD_W - 720)) < 48) continue;
+    if (Math.hypot(px - WORLD_W / 2, py - WORLD_H / 2) < 95) continue;
     props3D.push({ x: px, y: py, kind: i % 3 === 0 ? 'rock' : 'tree', scale: 0.8 + Math.random() * 0.65 });
   }
 }
@@ -979,6 +1051,8 @@ function spawnWave(clearAll = true) {
     worldHistory = [];
     memeChronicle = [];
     selectedUnit = null;
+    followSelectedUnit = false;
+    document.getElementById('btn-follow-selected').textContent = '🎥 Следить: ВЫКЛ';
     document.getElementById('inspector').style.display = 'none';
     document.getElementById('killfeed').innerHTML = '';
     unitIdCounter = 1;
@@ -1098,21 +1172,24 @@ function spawnWave(clearAll = true) {
 }
 
 function addBloodDecal(x, y, r = 5, expanding = false) {
-  if (decals.length > 950) decals.shift();
+  const cap = extremeGore ? 1400 : 850;
+  if (decals.length > cap) decals.shift();
+  const mul = extremeGore ? 1.35 : 1.0;
   decals.push({
-    x, y, r,
-    maxR: expanding ? r + 8 + Math.random() * 8 : r,
+    x, y, r: r * mul,
+    maxR: (expanding ? r + 8 + Math.random() * 8 : r) * mul,
     expanding,
-    alpha: 0.68 + Math.random() * 0.28,
+    alpha: Math.min(0.96, (0.72 + Math.random() * 0.24) * (extremeGore ? 1.15 : 1)),
     ang: Math.random() * Math.PI * 2,
-    stretch: 0.75 + Math.random() * 0.65
+    stretch: 0.72 + Math.random() * 0.72
   });
 }
 
 function spawnSeveredPart(x, y, partType, color) {
-  if (severedParts.length > 420) severedParts.shift();
+  const cap = extremeGore ? 650 : 380;
+  if (severedParts.length > cap) severedParts.shift();
   const ang = Math.random() * Math.PI * 2;
-  const spd = 1.6 + Math.random() * 3.4;
+  const spd = (1.6 + Math.random() * 3.4) * (extremeGore ? 1.25 : 1);
   severedParts.push({
     x, y, z: 12,
     vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, vz: 2.4 + Math.random() * 3.2,
@@ -1167,8 +1244,13 @@ function killUnit(u, causeText, attackerId = null) {
   const label = u.type === 'vehicle' ? 'БМП' : (u.type === 'artillery' ? 'Гаубица' : `Боец #${u.id}`);
 
   if (u.type === 'infantry') {
-    addBloodDecal(u.x, u.y, 6.5, true);
-    addBloodDecal(u.x + (Math.random() - 0.5) * 14, u.y + (Math.random() - 0.5) * 14, 4.5, true);
+    addBloodDecal(u.x, u.y, 7.5, true);
+    addBloodDecal(u.x + (Math.random() - 0.5) * 16, u.y + (Math.random() - 0.5) * 16, 5.2, true);
+    if (extremeGore) {
+      for (let k = 0; k < 3; k++) {
+        addBloodDecal(u.x + (Math.random() - 0.5) * 24, u.y + (Math.random() - 0.5) * 24, 3.8 + Math.random() * 3.5, true);
+      }
+    }
     splatterBloodOnUnit(u, 6);
     splatterNearbyUnits(u.x, u.y, 65, 4);
 
@@ -1207,8 +1289,14 @@ function applyAnatomyDamage(u, dmg, isExplosive = false, isFire = false, customC
   if (attackerId) u.lastAttackerId = attackerId;
 
   if (u.type !== 'infantry') {
-    u.hp -= dmg;
-    if (dmg > 45 && u.wounds.length < 6) u.wounds.push("Пробитие брони");
+    const effDmg = armorPiercingMode ? dmg * 1.55 : dmg;
+    u.hp -= effDmg;
+    particles.push({
+      x: u.x + (Math.random() - 0.5) * 12, y: u.y + (Math.random() - 0.5) * 12, z: 12,
+      vx: (Math.random() - 0.5) * 2.5, vy: (Math.random() - 0.5) * 2.5, vz: 1.4,
+      r: 3.5, color: '#fde047', life: 10
+    });
+    if (effDmg > 45 && u.wounds.length < 6) u.wounds.push("Пробитие брони");
     if (u.hp <= 0) {
       killUnit(u, customCause || "Уничтожение техники", attackerId);
       playExplosion(true);
@@ -1245,15 +1333,22 @@ function applyAnatomyDamage(u, dmg, isExplosive = false, isFire = false, customC
   const heavyHit = isExplosive || dmg >= 38;
   let lastCause = customCause || (isExplosive ? "Погиб от осколков" : "Пулевое ранение");
 
-  if (roll < 0.14) {
-    if (heavyHit && u.body.head !== 'severed') {
+  // Мгновенная смерть при отрыве или разносе головы
+  if (roll < 0.16) {
+    const severHead = heavyHit || roll < 0.065;
+    if (severHead && u.body.head !== 'severed') {
       u.body.head = 'severed';
       u.body.brain = 'severed';
-      u.wounds.push("Голова разнесена (вылет мозгов)");
-      if (!customCause) lastCause = "Попадание в голову";
+      u.hp = 0;
+      u.wounds.push("Голова оторвана — мгновенная смерть");
+      lastCause = "Отрыв головы";
       spawnSeveredPart(u.x, u.y, 'brain', '#f472b6');
       spawnSeveredPart(u.x, u.y, 'head', u.faction.helm);
-      for (let i = 0; i < 6; i++) addBloodDecal(u.x + (Math.random()-0.5)*28, u.y + (Math.random()-0.5)*28, 4 + Math.random()*5);
+      for (let i = 0; i < (extremeGore ? 10 : 6); i++) {
+        addBloodDecal(u.x + (Math.random()-0.5)*30, u.y + (Math.random()-0.5)*30, 4.5 + Math.random()*5.5, true);
+      }
+      killUnit(u, lastCause, attackerId);
+      return;
     } else {
       u.body.head = 'damaged';
       u.wounds.push("Ранение головы");
@@ -1295,6 +1390,11 @@ function applyAnatomyDamage(u, dmg, isExplosive = false, isFire = false, customC
   }
 
   addBloodDecal(u.x + (Math.random()-0.5)*10, u.y + (Math.random()-0.5)*10, 4 + Math.random()*4);
+
+  if (u.body.head === 'severed') {
+    killUnit(u, "Отрыв головы", attackerId);
+    return;
+  }
 
   if (u.hp <= 0) {
     killUnit(u, lastCause, attackerId);
@@ -1396,6 +1496,35 @@ document.getElementById('btn-fury').onclick = (e) => {
   furyMode = !furyMode;
   e.target.textContent = furyMode ? '🔥 Ярость: ВКЛ (огонь x2)' : '🔥 Ярость (огонь x2)';
 };
+document.getElementById('btn-ap-ammo').onclick = (e) => {
+  armorPiercingMode = !armorPiercingMode;
+  e.target.textContent = armorPiercingMode ? '🛡️ Бронебой: ВКЛ' : '🛡️ Бронебой: ВЫКЛ';
+  e.target.className = armorPiercingMode ? 'btn-amber' : 'btn-dark';
+};
+document.getElementById('btn-gore-level').onclick = (e) => {
+  extremeGore = !extremeGore;
+  e.target.textContent = extremeGore ? '💉 Кровь: Жесть' : '💉 Кровь: Норма';
+};
+document.getElementById('btn-follow-selected').onclick = (e) => {
+  if (!selectedUnit) {
+    pushKillfeed('ℹ️ Сначала выбери бойца или технику на карте', '#38bdf8');
+    return;
+  }
+  followSelectedUnit = !followSelectedUnit;
+  e.target.textContent = followSelectedUnit ? `🎥 Следить: #${selectedUnit.id}` : '🎥 Следить: ВЫКЛ';
+};
+document.getElementById('btn-focus-ace').onclick = () => {
+  const ace = [...units].filter(u => u.alive).sort((a, b) => (b.kills || 0) - (a.kills || 0))[0];
+  if (!ace) return;
+  selectedUnit = ace;
+  followSelectedUnit = true;
+  document.getElementById('btn-follow-selected').textContent = `🎥 Следить: #${ace.id}`;
+  cam.x = ace.x;
+  cam.y = ace.y;
+  cam.zoom = Math.max(cam.zoom, 1.15);
+  updateInspector();
+};
+document.getElementById('btn-center-cam').onclick = centerCameraOnHill;
 document.getElementById('btn-weather').onclick = (e) => {
   isNight = !isNight;
   e.target.textContent = isNight ? '🌙 Ночь' : '☀️ День';
@@ -1440,6 +1569,14 @@ function updateSimulation() {
   const s1Alive = units.filter(u => u.alive && u.side === 1);
   const s2Alive = units.filter(u => u.alive && u.side === 2);
   const disciplineEnabled = document.getElementById('chk-discipline').checked;
+
+  // Мораль сторон
+  const s1Panicking = s1Alive.filter(u => u.downed || u.retreating || u.burning > 0).length;
+  const s2Panicking = s2Alive.filter(u => u.downed || u.retreating || u.burning > 0).length;
+  const morale1 = s1Alive.length > 0 ? Math.max(5, Math.round(100 - (s1Panicking / s1Alive.length) * 65 - (1 - s1Alive.length / initialCounts[1]) * 35)) : 0;
+  const morale2 = s2Alive.length > 0 ? Math.max(5, Math.round(100 - (s2Panicking / s2Alive.length) * 65 - (1 - s2Alive.length / initialCounts[2]) * 35)) : 0;
+  document.getElementById('morale-fill-1').style.width = `${morale1}%`;
+  document.getElementById('morale-fill-2').style.width = `${morale2}%`;
 
   if (document.getElementById('chk-retreat').checked) {
     if (s1Alive.length > 0 && s1Alive.length < initialCounts[1] * 0.25 && s2Alive.length > s1Alive.length * 1.6) {
@@ -1532,8 +1669,9 @@ function updateSimulation() {
       triggerShout(u, u.retreating ? 'retreat' : (u.downed ? 'wounded' : 'attack'));
     }
 
-    if (u.bleeding > 0 && !u.bandaged && !u.invulnerable) {
-      u.hp -= u.bleeding;
+    if (u.bleeding > 0 && !u.invulnerable) {
+      const bleedRate = u.bandaged ? u.bleeding * 0.25 : u.bleeding;
+      u.hp -= bleedRate;
       if (Math.random() < 0.14) addBloodDecal(u.x + (Math.random()-0.5)*5, u.y + (Math.random()-0.5)*5, 2.2 + Math.random() * 2.5);
       if (u.hp <= 0) { killUnit(u, "Истёк кровью"); continue; }
     }
@@ -1730,7 +1868,8 @@ function updateSimulation() {
     for (let e of enemies) {
       const d = Math.hypot(e.x - u.x, e.y - u.y);
       let weight = 1.0;
-      if (u.role === 'at' && (e.type === 'vehicle' || e.type === 'artillery')) weight = 0.28;
+      if (u.type === 'artillery' && (e.type === 'artillery' || e.type === 'vehicle')) weight = 0.35;
+      else if (u.role === 'at' && (e.type === 'vehicle' || e.type === 'artillery')) weight = 0.28;
       else if (u.role === 'sniper' && (e.isFlag || e.isMedic || e.role === 'at')) weight = 0.45;
       else if (u.type === 'vehicle' && e.type === 'vehicle') weight = 0.55;
       const score = d * weight;
@@ -1788,7 +1927,7 @@ function updateSimulation() {
         if (cover && !isBounding && minDist < 460) {
           u.aiState = "Ведёт огонь из-за укрытия";
         } else if (isBounding || minDist > 420) {
-          u.aiState = u.role === 'at' ? "Сближается с техникой (РПГ)" : "Тактическая перебежка";
+          u.aiState = isOnMamayevHill(u.x, u.y) ? "Штурм высоты Мамаева кургана" : (u.role === 'at' ? "Сближается с техникой (РПГ)" : "Тактическая перебежка");
           const spd = u.downed ? 0.35 : 1.24;
           u.x += Math.cos(ang) * spd;
           u.y += Math.sin(ang) * spd;
@@ -1797,7 +1936,7 @@ function updateSimulation() {
           u.aiState = "Огневое подавление";
         }
       } else {
-        u.aiState = "Ближний бой";
+        u.aiState = isOnMamayevHill(u.x, u.y) ? "Бой на вершине кургана" : "Ближний бой";
       }
     } else if (u.type === 'vehicle' && minDist > 340) {
       u.x += Math.cos(ang) * 0.85; u.y += Math.sin(ang) * 0.85; u.moving = true;
@@ -1807,6 +1946,7 @@ function updateSimulation() {
 
     let rate = u.type === 'artillery' ? 190 : (u.type === 'vehicle' ? 14 : (u.role === 'sniper' ? u.faction.rate * 1.85 : u.faction.rate));
     if (furyMode) rate *= 0.5;
+    if (isOnMamayevHill(u.x, u.y)) rate *= 0.86;
     const fb = flagBearers[u.side];
     if (fb && Math.hypot(fb.x - u.x, fb.y - u.y) < 260) rate *= 0.78;
     if (u.downed) rate *= 1.45;
@@ -1832,9 +1972,20 @@ function updateSimulation() {
       u.cooldown = (u.role === 'flame' ? 6 : rate) + Math.random() * 6;
       u.shootFlash = 4;
       const inSmoke = smokeClouds.some(sc => Math.hypot(sc.x - u.x, sc.y - u.y) < sc.r || Math.hypot(sc.x - target.x, sc.y - target.y) < sc.r);
-      const baseAcc = u.role === 'sniper' ? 0.92 : (u.faction.acc || 0.65);
+      let baseAcc = u.role === 'sniper' ? 0.92 : (u.faction.acc || 0.65);
+      if (isOnMamayevHill(u.x, u.y)) baseAcc = Math.min(0.98, baseAcc + 0.1);
       const spread = (1 - baseAcc) * 0.28 + (u.downed ? 0.12 : 0) + (inSmoke ? 0.35 : 0);
       const shotAng = ang + (Math.random() - 0.5) * spread;
+
+      if (realismMode && u.type === 'infantry' && !u.isMedic && Math.random() < 0.35) {
+        particles.push({
+          x: u.x, y: u.y, z: 10,
+          vx: -Math.sin(u.angle) * (0.6 + Math.random() * 0.7),
+          vy: Math.cos(u.angle) * (0.6 + Math.random() * 0.7),
+          vz: 1.1 + Math.random() * 0.8,
+          r: 2.0, color: '#eab308', life: 16
+        });
+      }
 
       if (u.type === 'artillery') {
         playShot('artillery');
@@ -1883,6 +2034,11 @@ function updateSimulation() {
         });
       }
     }
+  }
+
+  if (followSelectedUnit && selectedUnit && selectedUnit.alive) {
+    cam.x += (selectedUnit.x - cam.x) * 0.14;
+    cam.y += (selectedUnit.y - cam.y) * 0.14;
   }
 
   for (let i = drones.length - 1; i >= 0; i--) {
@@ -1988,7 +2144,8 @@ function updateSimulation() {
               continue;
             }
             const behindCover = isNearNaturalCover(u);
-            if ((u.trenchSlot || behindCover) && Math.random() < 0.48 && p.kind === 'bullet') { hit = true; break; }
+            const coverChance = armorPiercingMode ? 0.22 : 0.48;
+            if ((u.trenchSlot || behindCover) && Math.random() < coverChance && p.kind === 'bullet') { hit = true; break; }
             applyAnatomyDamage(u, p.dmg, p.kind === 'cannon', false, null, p.attackerId);
             hit = true;
             break;
@@ -2015,8 +2172,11 @@ function updateSimulation() {
 
   recordWorldSnapshot();
 
+  const s1Dead = Math.max(0, initialCounts[1] - s1Alive.length);
+  const s2Dead = Math.max(0, initialCounts[2] - s2Alive.length);
   document.getElementById('hud-s1').textContent = `${FACTIONS[f1Sel.value].name.split(' ')[0]}: ${s1Alive.length}`;
   document.getElementById('hud-s2').textContent = `${FACTIONS[f2Sel.value].name.split(' ')[0]}: ${s2Alive.length}`;
+  document.getElementById('hud-losses').textContent = `Потери: ${s1Dead} / ${s2Dead}`;
 }
 
 function drawFlag(sx, sy, scale, flagType) {
@@ -2041,50 +2201,40 @@ function drawFlag(sx, sy, scale, flagType) {
   }
 }
 
-// Реалистичная отрисовка человека и крови в стиле исторического поля боя
 function drawRealisticSoldier(u, p, sc) {
   ctx.save();
   ctx.translate(p.x, p.y);
   const rScale = sc * 1.18;
 
   if (!u.alive) {
-    // Тело лежит на земле в реалистичных пропорциях
     ctx.rotate(u.corpseAngle || 0.2);
 
-    // Лужа и брызги крови вокруг тела
-    ctx.fillStyle = 'rgba(115, 10, 10, 0.85)';
+    ctx.fillStyle = extremeGore ? 'rgba(125, 8, 8, 0.92)' : 'rgba(115, 10, 10, 0.85)';
     ctx.beginPath();
-    ctx.ellipse(0, 2 * rScale, 15 * rScale, 5.5 * rScale, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 2 * rScale, (extremeGore ? 18 : 15) * rScale, (extremeGore ? 7 : 5.5) * rScale, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Ноги в сапогах / брюках
     ctx.fillStyle = u.faction.era === 'napoleon' ? '#e2e8f0' : '#292524';
-    ctx.fillRect(-13 * rScale, -2.5 * rScale, 8 * rScale, 2.2 * rScale);
-    ctx.fillRect(-13 * rScale, 0.6 * rScale, 8 * rScale, 2.2 * rScale);
+    if (u.body.lLeg !== 'severed') ctx.fillRect(-13 * rScale, -2.5 * rScale, 8 * rScale, 2.2 * rScale);
+    if (u.body.rLeg !== 'severed') ctx.fillRect(-13 * rScale, 0.6 * rScale, 8 * rScale, 2.2 * rScale);
 
-    // Торс / мундир
     ctx.fillStyle = u.faction.body;
     ctx.beginPath();
     ctx.roundRect(-5.5 * rScale, -3.2 * rScale, 11 * rScale, 6.4 * rScale, 2 * rScale);
     ctx.fill();
 
-    // Руки
     ctx.strokeStyle = u.faction.body;
     ctx.lineWidth = 2.2 * rScale;
     ctx.beginPath();
-    ctx.moveTo(-2 * rScale, -3.2 * rScale);
-    ctx.lineTo(4 * rScale, -5.5 * rScale);
-    ctx.moveTo(-1 * rScale, 3.2 * rScale);
-    ctx.lineTo(5 * rScale, 5.2 * rScale);
+    if (u.body.rArm !== 'severed') { ctx.moveTo(-2 * rScale, -3.2 * rScale); ctx.lineTo(4 * rScale, -5.5 * rScale); }
+    if (u.body.lArm !== 'severed') { ctx.moveTo(-1 * rScale, 3.2 * rScale); ctx.lineTo(5 * rScale, 5.2 * rScale); }
     ctx.stroke();
 
-    // Кровь на теле и форме
-    ctx.fillStyle = 'rgba(153, 15, 15, 0.92)';
+    ctx.fillStyle = 'rgba(153, 15, 15, 0.94)';
     ctx.beginPath();
-    ctx.ellipse(-2 * rScale, 0, 6.5 * rScale, 3.6 * rScale, 0, 0, Math.PI * 2);
+    ctx.ellipse(-2 * rScale, 0, 7 * rScale, 4 * rScale, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Голова и головной убор
     if (u.body.head !== 'severed') {
       ctx.fillStyle = '#e7b892';
       ctx.beginPath();
@@ -2094,27 +2244,29 @@ function drawRealisticSoldier(u, p, sc) {
       ctx.beginPath();
       ctx.arc(7.8 * rScale, -0.5 * rScale, 2.7 * rScale, Math.PI * 0.6, Math.PI * 1.9);
       ctx.fill();
+    } else {
+      // Кровавый культяп/след на месте оторванной головы
+      ctx.fillStyle = 'rgba(165, 15, 15, 0.96)';
+      ctx.beginPath();
+      ctx.arc(7.5 * rScale, 0, 3.4 * rScale, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
     return;
   }
 
-  // Живой солдат в реалистичных пропорциях
   if (u.downed) ctx.rotate(u.side === 1 ? -0.45 : 0.45);
   const walkSwing = u.moving ? Math.sin(frameCounter * 0.35 + u.id) * 2.2 * rScale : 0;
 
-  // Ноги
   ctx.fillStyle = u.faction.era === 'napoleon' ? '#e2e8f0' : '#292524';
   if (u.body.lLeg !== 'severed') ctx.fillRect(-3.6 * rScale, -6.5 * rScale + walkSwing * 0.5, 2.8 * rScale, 6.5 * rScale);
   if (u.body.rLeg !== 'severed') ctx.fillRect(0.8 * rScale, -6.5 * rScale - walkSwing * 0.5, 2.8 * rScale, 6.5 * rScale);
 
-  // Торс и плечи
   ctx.fillStyle = u.faction.body;
   ctx.beginPath();
   ctx.roundRect(-4.8 * rScale, -16.5 * rScale, 9.6 * rScale, 10.5 * rScale, 2.2 * rScale);
   ctx.fill();
 
-  // Белые ремни / перевязь для исторического режима
   if (u.faction.era === 'napoleon') {
     ctx.strokeStyle = '#f8fafc';
     ctx.lineWidth = 1.3 * rScale;
@@ -2131,14 +2283,11 @@ function drawRealisticSoldier(u, p, sc) {
     ctx.stroke();
   }
 
-  // Руки и оружие
   ctx.strokeStyle = u.faction.body;
   ctx.lineWidth = 2.3 * rScale;
   ctx.beginPath();
-  ctx.moveTo(-4.8 * rScale, -15 * rScale);
-  ctx.lineTo(-2 * rScale, -10.5 * rScale);
-  ctx.moveTo(4.8 * rScale, -15 * rScale);
-  ctx.lineTo(2.5 * rScale, -10.5 * rScale);
+  if (u.body.rArm !== 'severed') { ctx.moveTo(-4.8 * rScale, -15 * rScale); ctx.lineTo(-2 * rScale, -10.5 * rScale); }
+  if (u.body.lArm !== 'severed') { ctx.moveTo(4.8 * rScale, -15 * rScale); ctx.lineTo(2.5 * rScale, -10.5 * rScale); }
   ctx.stroke();
 
   if (!u.isMedic || u.medkits <= 0) {
@@ -2150,7 +2299,6 @@ function drawRealisticSoldier(u, p, sc) {
     ctx.stroke();
   }
 
-  // Пятна крови на форме раненого бойца
   if (u.bloodStains && u.bloodStains.length > 0) {
     ctx.fillStyle = 'rgba(153, 15, 15, 0.88)';
     for (let bs of u.bloodStains) {
@@ -2160,7 +2308,6 @@ function drawRealisticSoldier(u, p, sc) {
     }
   }
 
-  // Шея и голова
   if (u.body.head !== 'severed') {
     ctx.fillStyle = '#e7b892';
     ctx.fillRect(-1.5 * rScale, -18 * rScale, 3 * rScale, 2 * rScale);
@@ -2170,7 +2317,6 @@ function drawRealisticSoldier(u, p, sc) {
 
     ctx.fillStyle = u.faction.helm;
     if (u.faction.era === 'napoleon') {
-      // Кивер
       ctx.fillRect(-3.4 * rScale, -26.5 * rScale, 6.8 * rScale, 4.2 * rScale);
     } else {
       ctx.beginPath();
@@ -2187,6 +2333,13 @@ function renderMinimap() {
   mCtx.fillRect(0, 0, 210, 114);
   const sx = 210 / WORLD_W;
   const sy = 114 / WORLD_H;
+
+  // Высота Мамаева кургана на миникарте
+  mCtx.strokeStyle = 'rgba(250, 204, 21, 0.35)';
+  mCtx.lineWidth = 1;
+  mCtx.beginPath();
+  mCtx.arc(105, 57, 19, 0, Math.PI * 2);
+  mCtx.stroke();
 
   for (let tr of trenches) {
     mCtx.fillStyle = '#78350f';
@@ -2223,6 +2376,19 @@ function renderBattle() {
     const p1 = worldToScreen(0, gy), p2 = worldToScreen(WORLD_W, gy);
     ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
   }
+
+  // Высота Мамаева кургана в центре поля боя
+  const hillCenter = worldToScreen(WORLD_W / 2, WORLD_H / 2, 0);
+  const hillRadii = [220, 150, 85];
+  hillRadii.forEach((hr, idx) => {
+    ctx.fillStyle = idx === 0 ? 'rgba(120, 106, 72, 0.16)' : (idx === 1 ? 'rgba(138, 120, 80, 0.22)' : 'rgba(163, 142, 92, 0.28)');
+    ctx.strokeStyle = 'rgba(234, 179, 8, 0.22)';
+    ctx.lineWidth = 1.5 * hillCenter.scale;
+    ctx.beginPath();
+    ctx.ellipse(hillCenter.x, hillCenter.y, hr * hillCenter.scale, hr * hillCenter.scale * (is3D ? 0.68 : 1), 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  });
 
   for (let tr of trenches) {
     const pTop = worldToScreen(tr.x, tr.y), pBot = worldToScreen(tr.x, tr.y + tr.h);
@@ -3066,7 +3232,7 @@ function updateInspector() {
   const roleName = u.type === 'vehicle' ? 'Бронетехника' : (u.type === 'artillery' ? 'Гаубица' : (ROLE_NAMES[u.role] || 'Пехотинец'));
   document.getElementById('inspector-title').textContent = `${roleName}${genderLabel} #${u.id}${u.invulnerable ? ' ★' : ''}`;
 
-  let statusText = !u.alive ? '<span style="color:#ef4444">Погиб(ла)</span>' :
+  let statusText = !u.alive ? `<span style="color:#ef4444">Погиб(ла) (${u.deathCause || 'Смерть'})</span>` :
     (u.invulnerable ? '<span style="color:#38bdf8;font-weight:bold;">Неуязвим (Режим Бога)</span>' :
     (u.burning > 0 ? '<span style="color:#f97316;font-weight:bold;">ГОРИТ!</span>' :
     (u.retreating ? '<span style="color:#f59e0b">Отступает</span>' :
@@ -3147,7 +3313,13 @@ function updateInspector() {
 }
 
 let dragging = false, lastMouse = { x: 0, y: 0 }, downPos = { x: 0, y: 0 };
-canvas.addEventListener('mousedown', e => { dragging = true; lastMouse = { x: e.clientX, y: e.clientY }; downPos = { x: e.clientX, y: e.clientY }; });
+canvas.addEventListener('mousedown', e => {
+  dragging = true;
+  followSelectedUnit = false;
+  document.getElementById('btn-follow-selected').textContent = '🎥 Следить: ВЫКЛ';
+  lastMouse = { x: e.clientX, y: e.clientY };
+  downPos = { x: e.clientX, y: e.clientY };
+});
 window.addEventListener('mousemove', e => {
   if (!dragging) return;
   cam.x -= (e.clientX - lastMouse.x) / cam.zoom;
@@ -3183,21 +3355,17 @@ function toggleSideGod(side, btn) {
 
 document.getElementById('btn-god-s1').onclick = (e) => toggleSideGod(1, e.target);
 document.getElementById('btn-god-s2').onclick = (e) => toggleSideGod(2, e.target);
-document.getElementById('inspector-close').onclick = () => { selectedUnit = null; updateInspector(); };
+document.getElementById('inspector-close').onclick = () => { selectedUnit = null; followSelectedUnit = false; updateInspector(); };
 document.getElementById('btn-start').onclick = () => spawnWave(true);
 document.getElementById('btn-reinforce').onclick = () => spawnWave(false);
-document.getElementById('btn-pause').onclick = (e) => { paused = !paused; e.target.textContent = paused ? 'Продолжить' : 'Пауза'; };
+document.getElementById('btn-pause').onclick = togglePause;
 document.getElementById('btn-view').onclick = (e) => { is3D = !is3D; e.target.textContent = is3D ? 'Вид: 3D' : 'Вид: 2D'; };
-document.getElementById('btn-realism').onclick = (e) => {
-  realismMode = !realismMode;
-  e.target.classList.toggle('active', realismMode);
-  e.target.textContent = realismMode ? '🩸 Реализм: ВКЛ' : '🩸 Реализм: ВЫКЛ';
-};
+document.getElementById('btn-realism').onclick = toggleRealismMode;
 document.getElementById('btn-slowmo').onclick = (e) => {
   slowMo = !slowMo;
   e.target.textContent = slowMo ? '⏱ Slow-Mo: ВКЛ (0.3x)' : '⏱ Slow-Mo: ВЫКЛ';
 };
-document.getElementById('btn-sound').onclick = (e) => { soundEnabled = !soundEnabled; e.target.textContent = soundEnabled ? 'Звук: ВКЛ' : 'Звук: ВЫКЛ'; };
+document.getElementById('btn-sound').onclick = (e) => { soundEnabled = !soundEnabled; e.target.textContent = soundEnabled ? 'Звук: ВКЛ' : 'Звук: ВКЛ'; };
 document.getElementById('btn-shouts').onclick = (e) => { shoutsEnabled = !shoutsEnabled; e.target.textContent = shoutsEnabled ? 'Крики: ВКЛ' : 'Крики: ВЫКЛ'; };
 
 let simTick = 0;
