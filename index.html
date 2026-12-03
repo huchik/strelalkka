@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<title>Тактический Симулятор Сражений v16.0 — Realism Default & 16+ Features</title>
+<title>Тактический Симулятор Сражений v16.1 — Управление Артой и Бронемашинами</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
   body {
@@ -483,7 +483,7 @@
     </div>
     <button id="btn-invuln" class="btn-god insp-action">🛡️ Выдать неуязвимость</button>
     <button id="btn-execute-ally" class="btn-amber insp-action">🔫 Приказать расстрелять (за панику)</button>
-    <button id="btn-live-bodycam" class="btn-green insp-action">🎥 3D Камера бойца (Live / WASD)</button>
+    <button id="btn-live-bodycam" class="btn-green insp-action">🎥 3D Камера / Управление (Live)</button>
     <button id="btn-killcam" class="btn-red insp-action">📼 Запись момента гибели (3D Bodycam)</button>
   </div>
 
@@ -514,7 +514,7 @@
     <div id="killcam-hud">
       <div class="rec-badge" id="killcam-title"><span class="rec-dot">●</span> AXON BODY 3 — CAM #1</div>
       <div class="killcam-controls">
-        <button id="btn-manual-control" class="btn-green">🎮 Взять управление (WASD + ЛКМ)</button>
+        <button id="btn-manual-control" class="btn-green">🎮 Взять управление</button>
         <button id="btn-next-cam" class="btn-purple">⏭ След. боец</button>
         <button id="btn-replay-killcam" class="btn-amber">↻ Повторить</button>
         <button id="btn-close-killcam" class="btn-dark">✕ Вернуться к обзору</button>
@@ -662,7 +662,7 @@ function playShot(type) {
     osc.type = 'sawtooth';
     osc.frequency.setValueAtTime(110, now);
     osc.frequency.exponentialRampToValueAtTime(28, now + 0.45);
-    gain.gain.setValueAtTime(0.16 * volMul, now);
+    gain.gain.setValueAtTime(0.18 * volMul, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
     osc.connect(gain); gain.connect(audioCtx.destination);
     osc.start(now); osc.stop(now + 0.45);
@@ -686,7 +686,7 @@ function playShot(type) {
     osc.type = 'square';
     osc.frequency.setValueAtTime(190, now);
     osc.frequency.exponentialRampToValueAtTime(55, now + 0.14);
-    gain.gain.setValueAtTime(0.07 * volMul, now);
+    gain.gain.setValueAtTime(0.08 * volMul, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
     osc.connect(gain); gain.connect(audioCtx.destination);
     osc.start(now); osc.stop(now + 0.14);
@@ -821,12 +821,20 @@ let worldHistory = [];
 const MAX_HISTORY = 85;
 
 let manualControl = false;
+let artyRange = 540;
 const keysPressed = {};
 window.addEventListener('keydown', e => {
   if (['INPUT', 'SELECT'].includes(document.activeElement.tagName)) return;
   keysPressed[e.code] = true;
-  if (manualControl && bodycamActive && bodycamUnit && bodycamUnit.alive && e.code === 'KeyG') {
-    throwManualGrenade(bodycamUnit);
+  if (manualControl && bodycamActive && bodycamUnit && bodycamUnit.alive) {
+    if (bodycamUnit.type === 'infantry' && e.code === 'KeyG') {
+      throwManualGrenade(bodycamUnit);
+    } else if (bodycamUnit.type === 'vehicle' && e.code === 'KeyG') {
+      fireManualVehicleShell(bodycamUnit);
+    } else if (bodycamUnit.type === 'artillery' && (e.code === 'Space' || e.code === 'KeyG')) {
+      e.preventDefault();
+      fireManualArtillery(bodycamUnit);
+    }
   }
   if (!bodycamActive) {
     if (e.code === 'Space') { e.preventDefault(); togglePause(); }
@@ -1150,7 +1158,7 @@ function spawnWave(clearAll = true) {
         x: baseX - dir * (30 + Math.random() * 120),
         y: 140 + (i + 0.5) * ((WORLD_H - 280) / Math.max(1, cfg.veh)),
         hp: 460, maxHp: 460, kills: 0, lastAttackerId: null, alive: true, invulnerable: isSideGod, downed: false, moving: false, shootFlash: 0, bleeding: 0,
-        cooldown: Math.random() * 25, angle: dir === 1 ? 0 : Math.PI, retreating: false, aiState: "Бронеподдержка", wounds: []
+        cooldown: Math.random() * 25, shellCd: 60, angle: dir === 1 ? 0 : Math.PI, retreating: false, aiState: "Бронеподдержка", wounds: []
       });
     }
 
@@ -1333,7 +1341,6 @@ function applyAnatomyDamage(u, dmg, isExplosive = false, isFire = false, customC
   const heavyHit = isExplosive || dmg >= 38;
   let lastCause = customCause || (isExplosive ? "Погиб от осколков" : "Пулевое ранение");
 
-  // Мгновенная смерть при отрыве или разносе головы
   if (roll < 0.16) {
     const severHead = heavyHit || roll < 0.065;
     if (severHead && u.body.head !== 'severed') {
@@ -1532,6 +1539,17 @@ document.getElementById('btn-weather').onclick = (e) => {
 
 function fireManualWeapon(u) {
   if (!u || !u.alive || u.cooldown > 0) return;
+  if (u.type === 'vehicle') {
+    u.cooldown = furyMode ? 5 : 9;
+    u.shootFlash = 4;
+    playShot('autocannon');
+    projectiles.push({
+      x: u.x + Math.cos(u.angle) * 22, y: u.y + Math.sin(u.angle) * 22, z: 12,
+      vx: Math.cos(u.angle) * 16, vy: Math.sin(u.angle) * 16,
+      side: u.side, attackerId: u.id, kind: 'cannon', dmg: 52, life: 65
+    });
+    return;
+  }
   u.cooldown = u.faction.rate * 0.75;
   u.shootFlash = 4;
   playShot('rifle');
@@ -1539,6 +1557,33 @@ function fireManualWeapon(u) {
     x: u.x + Math.cos(u.angle) * 12, y: u.y + Math.sin(u.angle) * 12, z: u.downed ? 4 : 11,
     vx: Math.cos(u.angle) * 14, vy: Math.sin(u.angle) * 14,
     side: u.side, attackerId: u.id, kind: 'bullet', dmg: 42, life: 55
+  });
+}
+
+function fireManualVehicleShell(u) {
+  if (!u || !u.alive || u.type !== 'vehicle' || (u.shellCd || 0) > 0) return;
+  u.shellCd = 95;
+  u.shootFlash = 6;
+  playShot('rpg');
+  const tx = Math.max(40, Math.min(WORLD_W - 40, u.x + Math.cos(u.angle) * 280));
+  const ty = Math.max(40, Math.min(WORLD_H - 40, u.y + Math.sin(u.angle) * 280));
+  projectiles.push({
+    x: u.x, y: u.y, z: 14, tx, ty, startX: u.x, startY: u.y,
+    progress: 0, speed: 0.045, side: u.side, attackerId: u.id, kind: 'grenade'
+  });
+}
+
+function fireManualArtillery(u) {
+  if (!u || !u.alive || u.type !== 'artillery' || u.cooldown > 0) return;
+  u.cooldown = furyMode ? 45 : 85;
+  u.shootFlash = 6;
+  playShot('artillery');
+  const tx = Math.max(30, Math.min(WORLD_W - 30, u.x + Math.cos(u.angle) * artyRange));
+  const ty = Math.max(30, Math.min(WORLD_H - 30, u.y + Math.sin(u.angle) * artyRange));
+  particles.push({ x: u.x + Math.cos(u.angle)*18, y: u.y + Math.sin(u.angle)*18, z: 10, vx: 0, vy: 0, vz: 0.4, r: 14, color: '#e2e8f0', life: 26 });
+  projectiles.push({
+    x: u.x, y: u.y, z: 10, tx, ty, startX: u.x, startY: u.y,
+    progress: 0, speed: 0.018, side: u.side, attackerId: u.id, kind: 'shell'
   });
 }
 
@@ -1570,7 +1615,6 @@ function updateSimulation() {
   const s2Alive = units.filter(u => u.alive && u.side === 2);
   const disciplineEnabled = document.getElementById('chk-discipline').checked;
 
-  // Мораль сторон
   const s1Panicking = s1Alive.filter(u => u.downed || u.retreating || u.burning > 0).length;
   const s2Panicking = s2Alive.filter(u => u.downed || u.retreating || u.burning > 0).length;
   const morale1 = s1Alive.length > 0 ? Math.max(5, Math.round(100 - (s1Panicking / s1Alive.length) * 65 - (1 - s1Alive.length / initialCounts[1]) * 35)) : 0;
@@ -1616,6 +1660,8 @@ function updateSimulation() {
     if (u.shoutTimer > 0) u.shoutTimer--;
     if (u.shootFlash > 0) u.shootFlash--;
     if (u.healCooldown > 0) u.healCooldown--;
+    if (u.cooldown > 0 && manualControl && bodycamActive && bodycamUnit && bodycamUnit.id === u.id) u.cooldown--;
+    if (u.shellCd && u.shellCd > 0) u.shellCd--;
     u.moving = false;
     if (!u.alive) continue;
 
@@ -1642,8 +1688,33 @@ function updateSimulation() {
     }
 
     if (manualControl && bodycamActive && bodycamUnit && bodycamUnit.id === u.id) {
+      if (u.type === 'vehicle') {
+        u.aiState = "Ручное управление БМП";
+        if (keysPressed['KeyA'] || keysPressed['ArrowLeft']) u.angle -= 0.032;
+        if (keysPressed['KeyD'] || keysPressed['ArrowRight']) u.angle += 0.032;
+        let drive = 0;
+        if (keysPressed['KeyW'] || keysPressed['ArrowUp']) drive += 1;
+        if (keysPressed['KeyS'] || keysPressed['ArrowDown']) drive -= 0.7;
+        if (drive !== 0) {
+          u.x = Math.max(40, Math.min(WORLD_W - 40, u.x + Math.cos(u.angle) * drive * 1.9));
+          u.y = Math.max(40, Math.min(WORLD_H - 40, u.y + Math.sin(u.angle) * drive * 1.9));
+          u.moving = true;
+        }
+        if (keysPressed['Space'] || mouseFireDown) fireManualWeapon(u);
+        continue;
+      }
+
+      if (u.type === 'artillery') {
+        u.aiState = `Наводка арты (${artyRange}м)`;
+        if (keysPressed['KeyA'] || keysPressed['ArrowLeft']) u.angle -= 0.025;
+        if (keysPressed['KeyD'] || keysPressed['ArrowRight']) u.angle += 0.025;
+        if (keysPressed['KeyW'] || keysPressed['ArrowUp']) artyRange = Math.min(1350, artyRange + 8);
+        if (keysPressed['KeyS'] || keysPressed['ArrowDown']) artyRange = Math.max(180, artyRange - 8);
+        if (mouseFireDown) fireManualArtillery(u);
+        continue;
+      }
+
       u.aiState = "Ручное управление";
-      if (u.cooldown > 0) u.cooldown--;
       if (u.grenadeCd > 0) u.grenadeCd--;
       const spd = u.downed ? 0.8 : 2.1;
       let moveForward = 0, moveStrafe = 0;
@@ -2245,7 +2316,6 @@ function drawRealisticSoldier(u, p, sc) {
       ctx.arc(7.8 * rScale, -0.5 * rScale, 2.7 * rScale, Math.PI * 0.6, Math.PI * 1.9);
       ctx.fill();
     } else {
-      // Кровавый культяп/след на месте оторванной головы
       ctx.fillStyle = 'rgba(165, 15, 15, 0.96)';
       ctx.beginPath();
       ctx.arc(7.5 * rScale, 0, 3.4 * rScale, 0, Math.PI * 2);
@@ -2334,7 +2404,6 @@ function renderMinimap() {
   const sx = 210 / WORLD_W;
   const sy = 114 / WORLD_H;
 
-  // Высота Мамаева кургана на миникарте
   mCtx.strokeStyle = 'rgba(250, 204, 21, 0.35)';
   mCtx.lineWidth = 1;
   mCtx.beginPath();
@@ -2377,7 +2446,6 @@ function renderBattle() {
     ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
   }
 
-  // Высота Мамаева кургана в центре поля боя
   const hillCenter = worldToScreen(WORLD_W / 2, WORLD_H / 2, 0);
   const hillRadii = [220, 150, 85];
   hillRadii.forEach((hr, idx) => {
@@ -2469,6 +2537,18 @@ function renderBattle() {
     ctx.restore();
   }
 
+  // Маркер прицела артиллерии при ручном управлении
+  if (manualControl && bodycamUnit && bodycamUnit.alive && bodycamUnit.type === 'artillery') {
+    const tx = bodycamUnit.x + Math.cos(bodycamUnit.angle) * artyRange;
+    const ty = bodycamUnit.y + Math.sin(bodycamUnit.angle) * artyRange;
+    const pt = worldToScreen(tx, ty, 0);
+    ctx.strokeStyle = '#f97316';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(pt.x, pt.y, 75 * pt.scale, 75 * pt.scale * (is3D ? 0.68 : 1), 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
   const sortedUnits = [...units].sort((a, b) => a.y - b.y);
   for (let u of sortedUnits) {
     const p = worldToScreen(u.x, u.y, 0);
@@ -2491,7 +2571,7 @@ function renderBattle() {
 
     if (selectedUnit && selectedUnit.id === u.id) {
       ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.5 * sc;
-      ctx.beginPath(); ctx.ellipse(p.x, p.y, 16 * sc, 11 * sc, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, (u.type === 'vehicle' ? 24 : 16) * sc, (u.type === 'vehicle' ? 16 : 11) * sc, 0, 0, Math.PI * 2); ctx.stroke();
     }
 
     if (u.type === 'vehicle') {
@@ -2692,7 +2772,7 @@ document.getElementById('btn-top-kills').onclick = () => {
           <div style="font-weight:700;font-size:14px;color:#fef08a;">#${idx + 1} — ${roleName} #${u.id} (${u.faction.name})</div>
           <div class="meme-meta">Статус: ${u.alive ? 'В строю' : 'Погиб'} • Уничтожено врагов: <strong style="color:#4ade80;">${u.kills}</strong></div>
         </div>
-        ${u.alive && u.type === 'infantry' ? '<button class="btn-green">🎥 Взять камеру</button>' : ''}
+        ${u.alive ? '<button class="btn-green">🎥 Взять камеру</button>' : ''}
       `;
       const btn = card.querySelector('button');
       if (btn) {
@@ -2720,16 +2800,33 @@ let fpsFrames = 0;
 let currentBodycamFps = 60;
 
 const kCanvasEl = document.getElementById('killcamCanvas');
-kCanvasEl.addEventListener('mousedown', () => { if (manualControl) mouseFireDown = true; });
+kCanvasEl.addEventListener('mousedown', (e) => {
+  if (!manualControl || !bodycamActive || !bodycamUnit || !bodycamUnit.alive) return;
+  mouseFireDown = true;
+  if (bodycamUnit.type === 'artillery') fireManualArtillery(bodycamUnit);
+  else if (bodycamUnit.type === 'vehicle' && e.button === 2) fireManualVehicleShell(bodycamUnit);
+});
+kCanvasEl.addEventListener('contextmenu', e => e.preventDefault());
 window.addEventListener('mouseup', () => { mouseFireDown = false; });
 kCanvasEl.addEventListener('mousemove', e => {
   if (!manualControl || !bodycamActive || !bodycamUnit || !bodycamUnit.alive) return;
-  bodycamUnit.angle += e.movementX * 0.0045;
+  if (bodycamUnit.type === 'vehicle') {
+    bodycamUnit.angle += e.movementX * 0.003;
+  } else if (bodycamUnit.type === 'infantry') {
+    bodycamUnit.angle += e.movementX * 0.0045;
+  }
 });
 
 document.getElementById('btn-manual-control').onclick = (e) => {
   manualControl = !manualControl;
-  e.target.textContent = manualControl ? '🎮 Ручное управление: ВКЛ (WASD + ЛКМ + G)' : '🎮 Взять управление (WASD + ЛКМ)';
+  const label = !manualControl
+    ? '🎮 Взять управление'
+    : (bodycamUnit && bodycamUnit.type === 'artillery'
+      ? '🎯 Арта: A/D поворот, W/S дальность, ЛКМ/Space выстрел'
+      : (bodycamUnit && bodycamUnit.type === 'vehicle'
+        ? '🚜 БМП: WASD ход/поворот, ЛКМ пушка, G фугас'
+        : '🎮 Управление: ВКЛ (WASD + ЛКМ + G)'));
+  e.target.textContent = label;
   e.target.className = manualControl ? 'btn-amber' : 'btn-green';
   document.getElementById('crosshair').style.display = manualControl ? 'block' : 'none';
 };
@@ -2746,7 +2843,7 @@ function openBodycamView(unit, liveMode = false) {
   document.getElementById('crosshair').style.display = 'none';
   document.getElementById('kill-banner').style.display = 'none';
   document.getElementById('btn-manual-control').style.display = liveMode ? 'inline-block' : 'none';
-  document.getElementById('btn-manual-control').textContent = '🎮 Взять управление (WASD + ЛКМ)';
+  document.getElementById('btn-manual-control').textContent = '🎮 Взять управление';
   document.getElementById('btn-manual-control').className = 'btn-green';
 
   if (!liveMode) {
@@ -2766,8 +2863,8 @@ function openBodycamView(unit, liveMode = false) {
   document.getElementById('btn-replay-killcam').style.display = liveMode ? 'none' : 'inline-block';
   document.getElementById('btn-next-cam').style.display = liveMode ? 'inline-block' : 'none';
 
-  const frames = liveMode ? [] : unit.deathReplayFrames;
   let frameIdx = 0, tick = 0, impactPlayed = false, liveDeathCounter = 0;
+  const frames = liveMode ? [] : unit.deathReplayFrames;
 
   let deathFrameIndex = liveMode ? -1 : frames.findIndex(s => {
     const u = s.units.find(x => x.id === unit.id);
@@ -2782,10 +2879,10 @@ function openBodycamView(unit, liveMode = false) {
   document.getElementById('btn-replay-killcam').onclick = resetReplay;
 
   document.getElementById('btn-next-cam').onclick = () => {
-    const aliveInf = units.filter(u => u.alive && u.type === 'infantry');
-    if (aliveInf.length === 0) return;
-    const curPos = aliveInf.findIndex(u => u.id === bodycamUnit.id);
-    const nextUnit = aliveInf[(curPos + 1) % aliveInf.length];
+    const aliveUnits = units.filter(u => u.alive);
+    if (aliveUnits.length === 0) return;
+    const curPos = aliveUnits.findIndex(u => u.id === bodycamUnit.id);
+    const nextUnit = aliveUnits[(curPos + 1) % aliveUnits.length];
     selectedUnit = nextUnit;
     openBodycamView(nextUnit, true);
   };
@@ -2827,19 +2924,26 @@ function openBodycamView(unit, liveMode = false) {
 
     const bpm = !me.alive ? 0 : (me.downed ? 178 : (me.moving ? 148 : 112));
     const liveKills = bodycamIsLive ? (bodycamUnit.kills || 0) : (me.kills || 0);
+    const camPrefix = me.type === 'vehicle' ? 'ARMOR CAM' : (me.type === 'artillery' ? 'ARTY OPTICS' : 'AXON BODY 3');
     document.getElementById('killcam-title').innerHTML = signalLost
-      ? `<span style="color:#ef4444">■</span> AXON BODY 3 — CAM #${me.id} [NO SIGNAL]`
-      : `<span class="rec-dot">●</span> AXON BODY 3 — CAM #${me.id} ${manualControl ? '[MANUAL]' : (bodycamIsLive ? '[LIVE]' : '[REC]')}`;
+      ? `<span style="color:#ef4444">■</span> ${camPrefix} — CAM #${me.id} [NO SIGNAL]`
+      : `<span class="rec-dot">●</span> ${camPrefix} — CAM #${me.id} ${manualControl ? '[MANUAL]' : (bodycamIsLive ? '[LIVE]' : '[REC]')}`;
+
+    const ctrlHint = !manualControl
+      ? (realismMode ? 'REALISM 3D' : 'WIDE 3D')
+      : (me.type === 'artillery' ? `ДИСТАНЦИЯ: ${artyRange}м (W/S, A/D, ЛКМ)`
+        : (me.type === 'vehicle' ? 'WASD — ХОД, ЛКМ — ПУШКА, G — ФУГАС' : 'WASD — ХОДЬБА, ЛКМ — ОГОНЬ, G — ГРАНАТА'));
+
     document.getElementById('killcam-telemetry').innerHTML = `
-      UNIT: #${me.id} (${me.gender === 'f' ? 'F' : 'M'}) | HP: ${Math.max(0, Math.ceil(me.hp))}/${me.maxHp} | <strong style="color:#facc15;">УБИЙСТВ: ${liveKills}</strong><br>
-      BPM: ${bpm} | FPS: <strong style="color:#4ade80;">${currentBodycamFps}</strong> | ${manualControl ? 'WASD — ХОДЬБА, ЛКМ — ОГОНЬ, G — ГРАНАТА' : (realismMode ? 'REALISM 3D' : 'WIDE 3D')}
+      UNIT: #${me.id} (${me.type.toUpperCase()}) | HP: ${Math.max(0, Math.ceil(me.hp))}/${me.maxHp} | <strong style="color:#facc15;">УБИЙСТВ: ${liveKills}</strong><br>
+      BPM: ${bpm} | FPS: <strong style="color:#4ade80;">${currentBodycamFps}</strong> | ${ctrlHint}
     `;
 
     if (bodycamUnit.lastWords && (!me.alive || framesSinceDeath > 0 || !bodycamIsLive)) {
       const mStatus = bodycamUnit.memeData ? ` (${bodycamUnit.memeData.statusTitle})` : '';
       document.getElementById('killcam-subtitle').textContent = `🎤 «${bodycamUnit.lastWords}»${mStatus}`;
     } else {
-      document.getElementById('killcam-subtitle').textContent = `Прямая трансляция — ${bodycamUnit.faction.name} | Убийств: ${liveKills}`;
+      document.getElementById('killcam-subtitle').textContent = `${camPrefix} — ${bodycamUnit.faction.name} | Убийств: ${liveKills}`;
     }
 
     if (signalLost) {
@@ -2863,18 +2967,18 @@ function openBodycamView(unit, liveMode = false) {
     }
 
     const breath = framesSinceDeath === 0 ? Math.sin(tick * 0.08) * 0.22 : 0;
-    const walkBob = (me.moving && framesSinceDeath === 0) ? Math.sin(tick * 0.42) * 0.95 : 0;
-    const walkSway = (me.moving && framesSinceDeath === 0) ? Math.cos(tick * 0.21) * 0.026 : 0;
+    const walkBob = (me.moving && framesSinceDeath === 0) ? Math.sin(tick * 0.42) * (me.type === 'vehicle' ? 0.5 : 0.95) : 0;
+    const walkSway = (me.moving && framesSinceDeath === 0) ? Math.cos(tick * 0.21) * 0.02 : 0;
     const shockShakeX = camShockIntensity > 0 ? (Math.random() - 0.5) * 0.09 * camShockIntensity : 0;
     const shockShakeZ = camShockIntensity > 0 ? (Math.random() - 0.5) * 1.6 * camShockIntensity : 0;
     let bounceZ = (fallT > 0.72 && fallT < 1) ? Math.sin(((fallT - 0.72) / 0.28) * Math.PI) * 1.15 : 0;
 
-    const baseEyeH = me.downed ? 7.2 : 16.5;
+    const baseEyeH = me.type === 'vehicle' ? 23.0 : (me.type === 'artillery' ? 26.0 : (me.downed ? 7.2 : 16.5));
     const camZ = baseEyeH * (1 - fallT * fallT) + 1.25 * (fallT * fallT) + walkBob + breath + bounceZ + shockShakeZ;
 
     const fallSideDir = (bodycamUnit.id % 2 === 0 ? 1 : -1);
     const camRoll = walkSway + shockShakeX + fallSideDir * (fallT * 1.38);
-    const camPitch = -0.05 - Math.sin(fallT * Math.PI) * 0.13 + fallT * 0.04;
+    const camPitch = me.type === 'artillery' ? -0.18 : (-0.05 - Math.sin(fallT * Math.PI) * 0.13 + fallT * 0.04);
     const camYaw = me.angle + fallSideDir * (fallT * 0.35);
 
     const cosYaw = Math.cos(camYaw), sinYaw = Math.sin(camYaw);
@@ -2944,7 +3048,7 @@ function openBodycamView(unit, liveMode = false) {
     for (let ou of snap.units) {
       if (ou.id === me.id) continue;
       const dist = Math.hypot(ou.x - me.x, ou.y - me.y);
-      if (dist > 1250) continue;
+      if (dist > 1350) continue;
       const p = projectFast(ou.x, ou.y, 0);
       if (p) renderQueue.push({ depth: p.depth, kind: 'unit', p, ou, dist });
     }
@@ -2956,7 +3060,7 @@ function openBodycamView(unit, liveMode = false) {
     }
     for (let pt of snap.particles) {
       const p = projectFast(pt.x, pt.y, pt.z);
-      if (p && p.depth < 1100) renderQueue.push({ depth: p.depth, kind: 'particle', p, pt });
+      if (p && p.depth < 1200) renderQueue.push({ depth: p.depth, kind: 'particle', p, pt });
     }
 
     renderQueue.sort((a, b) => b.depth - a.depth);
@@ -3092,41 +3196,49 @@ function openBodycamView(unit, liveMode = false) {
       }
     }
 
-    if (framesSinceDeath < 5 && !me.isMedic) {
+    // Орудие в кадре для пехоты и бронемашины
+    if (framesSinceDeath < 5 && !me.isMedic && me.type !== 'artillery') {
       const recoil = me.shootFlash > 0 ? 14 : 0;
       const gunDrop = framesSinceDeath * 36;
       const gunBobX = walkSway * 240 + recoil * 0.3;
       const gunBobY = walkBob * 9 + recoil;
 
-      kCtx.fillStyle = me.bodyColor;
-      kCtx.beginPath();
-      kCtx.moveTo(KW * 0.44 + gunBobX, KH + 20 + gunDrop);
-      kCtx.lineTo(KW * 0.495 + gunBobX, KH * 0.77 + gunBobY + gunDrop);
-      kCtx.lineTo(KW * 0.53 + gunBobX, KH * 0.79 + gunBobY + gunDrop);
-      kCtx.lineTo(KW * 0.49 + gunBobX, KH + 20 + gunDrop);
-      kCtx.fill();
+      if (me.type === 'vehicle') {
+        kCtx.fillStyle = '#1e293b';
+        kCtx.fillRect(KW * 0.518 + gunBobX, KH * 0.62 + gunBobY + gunDrop, 16, 48);
+        kCtx.fillStyle = me.bodyColor;
+        kCtx.fillRect(KW * 0.44 + gunBobX, KH * 0.76 + gunBobY + gunDrop, KW * 0.24, 60);
+      } else {
+        kCtx.fillStyle = me.bodyColor;
+        kCtx.beginPath();
+        kCtx.moveTo(KW * 0.44 + gunBobX, KH + 20 + gunDrop);
+        kCtx.lineTo(KW * 0.495 + gunBobX, KH * 0.77 + gunBobY + gunDrop);
+        kCtx.lineTo(KW * 0.53 + gunBobX, KH * 0.79 + gunBobY + gunDrop);
+        kCtx.lineTo(KW * 0.49 + gunBobX, KH + 20 + gunDrop);
+        kCtx.fill();
 
-      kCtx.fillStyle = me.era === 'napoleon' ? '#78350f' : '#1e293b';
-      kCtx.beginPath();
-      kCtx.moveTo(KW * 0.57 + gunBobX, KH + 20 + gunDrop);
-      kCtx.lineTo(KW * 0.515 + gunBobX, KH * 0.67 + gunBobY + gunDrop);
-      kCtx.lineTo(KW * 0.55 + gunBobX, KH * 0.67 + gunBobY + gunDrop);
-      kCtx.lineTo(KW * 0.65 + gunBobX, KH + 20 + gunDrop);
-      kCtx.fill();
+        kCtx.fillStyle = me.era === 'napoleon' ? '#78350f' : '#1e293b';
+        kCtx.beginPath();
+        kCtx.moveTo(KW * 0.57 + gunBobX, KH + 20 + gunDrop);
+        kCtx.lineTo(KW * 0.515 + gunBobX, KH * 0.67 + gunBobY + gunDrop);
+        kCtx.lineTo(KW * 0.55 + gunBobX, KH * 0.67 + gunBobY + gunDrop);
+        kCtx.lineTo(KW * 0.65 + gunBobX, KH + 20 + gunDrop);
+        kCtx.fill();
 
-      kCtx.fillStyle = '#0f172a';
-      kCtx.fillRect(KW * 0.526 + gunBobX, KH * 0.635 + gunBobY + gunDrop, 7, 34);
+        kCtx.fillStyle = '#0f172a';
+        kCtx.fillRect(KW * 0.526 + gunBobX, KH * 0.635 + gunBobY + gunDrop, 7, 34);
 
-      if (me.era === 'modern') {
-        kCtx.strokeStyle = '#334155'; kCtx.lineWidth = 3;
-        kCtx.strokeRect(KW * 0.52 + gunBobX, KH * 0.655 + gunBobY + gunDrop, 19, 13);
-        kCtx.fillStyle = '#ef4444';
-        kCtx.beginPath(); kCtx.arc(KW * 0.5295 + gunBobX, KH * 0.661 + gunBobY + gunDrop, 1.8, 0, Math.PI * 2); kCtx.fill();
+        if (me.era === 'modern') {
+          kCtx.strokeStyle = '#334155'; kCtx.lineWidth = 3;
+          kCtx.strokeRect(KW * 0.52 + gunBobX, KH * 0.655 + gunBobY + gunDrop, 19, 13);
+          kCtx.fillStyle = '#ef4444';
+          kCtx.beginPath(); kCtx.arc(KW * 0.5295 + gunBobX, KH * 0.661 + gunBobY + gunDrop, 1.8, 0, Math.PI * 2); kCtx.fill();
+        }
       }
 
       if (me.shootFlash > 0) {
         kCtx.fillStyle = 'rgba(250, 204, 21, 0.88)';
-        kCtx.beginPath(); kCtx.arc(KW * 0.53 + gunBobX, KH * 0.63 + gunBobY + gunDrop, 32, 0, Math.PI * 2); kCtx.fill();
+        kCtx.beginPath(); kCtx.arc(KW * 0.53 + gunBobX, KH * 0.63 + gunBobY + gunDrop, me.type === 'vehicle' ? 46 : 32, 0, Math.PI * 2); kCtx.fill();
       }
     }
 
@@ -3167,7 +3279,7 @@ function drawBodyDiagram(u) {
   dCtx.clearRect(0, 0, 110, 175);
   if (!u || u.type !== 'infantry') {
     dCtx.fillStyle = '#334155'; dCtx.fillRect(25, 55, 60, 45);
-    dCtx.fillStyle = '#94a3b8'; dCtx.font = '11px sans-serif'; dCtx.fillText(u ? 'Техника / Орудие' : '', 14, 120);
+    dCtx.fillStyle = '#94a3b8'; dCtx.font = '11px sans-serif'; dCtx.fillText(u ? (u.type === 'artillery' ? 'Гаубица' : 'Бронемашина') : '', 18, 120);
     return;
   }
   const getColor = (s) => s === 'ok' ? '#22c55e' : (s === 'damaged' ? '#f59e0b' : '#ef4444');
@@ -3229,7 +3341,7 @@ function updateInspector() {
   box.style.display = 'block';
   const u = selectedUnit;
   const genderLabel = u.type === 'infantry' ? (u.gender === 'f' ? ' (Ж)' : ' (М)') : '';
-  const roleName = u.type === 'vehicle' ? 'Бронетехника' : (u.type === 'artillery' ? 'Гаубица' : (ROLE_NAMES[u.role] || 'Пехотинец'));
+  const roleName = u.type === 'vehicle' ? 'Бронемашина' : (u.type === 'artillery' ? 'Гаубица' : (ROLE_NAMES[u.role] || 'Пехотинец'));
   document.getElementById('inspector-title').textContent = `${roleName}${genderLabel} #${u.id}${u.invulnerable ? ' ★' : ''}`;
 
   let statusText = !u.alive ? `<span style="color:#ef4444">Погиб(ла) (${u.deathCause || 'Смерть'})</span>` :
@@ -3298,9 +3410,17 @@ function updateInspector() {
   } else execBtn.style.display = 'none';
 
   const liveCamBtn = document.getElementById('btn-live-bodycam');
-  if (u.alive && u.type === 'infantry') {
+  if (u.alive) {
     liveCamBtn.style.display = 'block';
-    liveCamBtn.onclick = () => openBodycamView(u, true);
+    liveCamBtn.textContent = u.type === 'vehicle'
+      ? '🚜 Управлять бронемашиной (3D / WASD)'
+      : (u.type === 'artillery' ? '🎯 Наводить артиллерию (3D / WASD)' : '🎥 3D Камера бойца (Live / WASD)');
+    liveCamBtn.onclick = () => {
+      openBodycamView(u, true);
+      if (u.type !== 'infantry') {
+        document.getElementById('btn-manual-control').click();
+      }
+    };
   } else liveCamBtn.style.display = 'none';
 
   const killBtn = document.getElementById('btn-killcam');
@@ -3365,7 +3485,7 @@ document.getElementById('btn-slowmo').onclick = (e) => {
   slowMo = !slowMo;
   e.target.textContent = slowMo ? '⏱ Slow-Mo: ВКЛ (0.3x)' : '⏱ Slow-Mo: ВЫКЛ';
 };
-document.getElementById('btn-sound').onclick = (e) => { soundEnabled = !soundEnabled; e.target.textContent = soundEnabled ? 'Звук: ВКЛ' : 'Звук: ВКЛ'; };
+document.getElementById('btn-sound').onclick = (e) => { soundEnabled = !soundEnabled; e.target.textContent = soundEnabled ? 'Звук: ВКЛ' : 'Звук: ВЫКЛ'; };
 document.getElementById('btn-shouts').onclick = (e) => { shoutsEnabled = !shoutsEnabled; e.target.textContent = shoutsEnabled ? 'Крики: ВКЛ' : 'Крики: ВЫКЛ'; };
 
 let simTick = 0;
