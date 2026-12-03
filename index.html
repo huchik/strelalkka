@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<title>Тактический Симулятор Сражений v16.1 — Управление Артой и Бронемашинами</title>
+<title>Тактический Симулятор Сражений v16.2 — 3D Осмотр Ранений</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
   body {
@@ -161,7 +161,7 @@
     position: absolute;
     bottom: 14px;
     left: 14px;
-    width: 390px;
+    width: 395px;
     background: rgba(18, 22, 30, 0.96);
     border: 1px solid #4b5563;
     border-radius: 10px;
@@ -246,6 +246,106 @@
     font-size: 12px;
     display: none;
   }
+
+  /* Модальное окно 3D-осмотра павшего солдата и карты ранений */
+  #autopsy-modal {
+    position: absolute;
+    inset: 0;
+    background: rgba(6, 9, 15, 0.9);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 45;
+    padding: 18px;
+  }
+  .autopsy-window {
+    background: #131924;
+    border: 1px solid #475569;
+    border-radius: 12px;
+    width: 100%;
+    max-width: 860px;
+    height: 82vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
+    overflow: hidden;
+  }
+  .autopsy-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid #2b3548;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  .autopsy-content {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+  }
+  #autopsy-3d-wrap {
+    flex: 1.15;
+    position: relative;
+    background: radial-gradient(circle at 50% 35%, #1e293b 0%, #0b0f17 78%);
+    border-right: 1px solid #2b3548;
+    display: flex;
+    flex-direction: column;
+  }
+  #autopsyCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: grab;
+  }
+  #autopsyCanvas:active { cursor: grabbing; }
+  .autopsy-3d-bar {
+    position: absolute;
+    bottom: 10px;
+    left: 10px;
+    right: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    pointer-events: none;
+  }
+  .autopsy-3d-hint {
+    background: rgba(15, 23, 42, 0.84);
+    border: 1px solid #334155;
+    color: #cbd5e1;
+    padding: 5px 9px;
+    border-radius: 6px;
+    font-size: 11px;
+  }
+  .autopsy-3d-controls {
+    display: flex;
+    gap: 6px;
+    pointer-events: auto;
+  }
+  #autopsy-sidebar {
+    flex: 0.95;
+    padding: 14px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 12px;
+  }
+  .hit-item {
+    background: #1c2433;
+    border: 1px solid #334155;
+    border-left: 4px solid #ef4444;
+    border-radius: 7px;
+    padding: 8px 10px;
+    cursor: pointer;
+    transition: 0.12s;
+  }
+  .hit-item:hover, .hit-item.active {
+    background: #273247;
+    border-color: #f87171;
+  }
+  .hit-zone { font-weight: 700; color: #fca5a5; font-size: 12px; }
+  .hit-detail { color: #cbd5e1; font-size: 11px; margin-top: 2px; }
 
   .modal-backdrop {
     position: absolute;
@@ -484,7 +584,34 @@
     <button id="btn-invuln" class="btn-god insp-action">🛡️ Выдать неуязвимость</button>
     <button id="btn-execute-ally" class="btn-amber insp-action">🔫 Приказать расстрелять (за панику)</button>
     <button id="btn-live-bodycam" class="btn-green insp-action">🎥 3D Камера / Управление (Live)</button>
+    <button id="btn-inspect-3d-death" class="btn-purple insp-action">🧍 3D Модель и ранения (Осмотр)</button>
     <button id="btn-killcam" class="btn-red insp-action">📼 Запись момента гибели (3D Bodycam)</button>
+  </div>
+
+  <!-- Модальное окно 3D осмотра павшего солдата и точек попаданий -->
+  <div id="autopsy-modal">
+    <div class="autopsy-window">
+      <div class="autopsy-header">
+        <div>
+          <h3 id="autopsy-title" style="font-size:15px;">🧍 3D Осмотр бойца #1</h3>
+          <div id="autopsy-subtitle" style="font-size:11px;color:#94a3b8;">Куда прилетели попадания и характер ранений</div>
+        </div>
+        <button id="btn-close-autopsy" class="btn-dark">✕ Закрыть</button>
+      </div>
+      <div class="autopsy-content">
+        <div id="autopsy-3d-wrap">
+          <canvas id="autopsyCanvas"></canvas>
+          <div class="autopsy-3d-bar">
+            <div class="autopsy-3d-hint">🖱️ Тяни мышью для вращения 3D-модели • Колёсико — масштаб • Красные точки — попадания</div>
+            <div class="autopsy-3d-controls">
+              <button id="btn-autopsy-spin" class="btn-cyan">🔄 Автоповорот: ВКЛ</button>
+              <button id="btn-autopsy-reset-cam" class="btn-dark">📐 Сброс угла</button>
+            </div>
+          </div>
+        </div>
+        <div id="autopsy-sidebar"></div>
+      </div>
+    </div>
   </div>
 
   <div id="meme-modal" class="modal-backdrop">
@@ -788,6 +915,12 @@ let H = canvas.height = window.innerHeight - (document.getElementById('top-bar')
 window.addEventListener('resize', () => {
   W = canvas.width = window.innerWidth;
   H = canvas.height = window.innerHeight - (document.getElementById('top-bar').offsetHeight + document.getElementById('tactical-bar').offsetHeight);
+  if (autopsyOpen) {
+    const aCanvas = document.getElementById('autopsyCanvas');
+    const wrap = document.getElementById('autopsy-3d-wrap');
+    aCanvas.width = wrap.clientWidth;
+    aCanvas.height = wrap.clientHeight;
+  }
 });
 
 const WORLD_W = 2400;
@@ -836,7 +969,7 @@ window.addEventListener('keydown', e => {
       fireManualArtillery(bodycamUnit);
     }
   }
-  if (!bodycamActive) {
+  if (!bodycamActive && !autopsyOpen) {
     if (e.code === 'Space') { e.preventDefault(); togglePause(); }
     else if (e.code === 'KeyR') spawnWave(true);
     else if (e.code === 'KeyM') toggleRealismMode();
@@ -1140,6 +1273,7 @@ function spawnWave(clearAll = true) {
         body: createBodyState(),
         bloodStains: [],
         wounds: [],
+        hitMarkers: [],
         shoutText: "",
         shoutTimer: 0,
         shoutIsPain: false,
@@ -1158,7 +1292,7 @@ function spawnWave(clearAll = true) {
         x: baseX - dir * (30 + Math.random() * 120),
         y: 140 + (i + 0.5) * ((WORLD_H - 280) / Math.max(1, cfg.veh)),
         hp: 460, maxHp: 460, kills: 0, lastAttackerId: null, alive: true, invulnerable: isSideGod, downed: false, moving: false, shootFlash: 0, bleeding: 0,
-        cooldown: Math.random() * 25, shellCd: 60, angle: dir === 1 ? 0 : Math.PI, retreating: false, aiState: "Бронеподдержка", wounds: []
+        cooldown: Math.random() * 25, shellCd: 60, angle: dir === 1 ? 0 : Math.PI, retreating: false, aiState: "Бронеподдержка", wounds: [], hitMarkers: []
       });
     }
 
@@ -1168,7 +1302,7 @@ function spawnWave(clearAll = true) {
         x: cfg.side === 1 ? 85 + (i % 2) * 35 : WORLD_W - 85 - (i % 2) * 35,
         y: 130 + (i + 0.5) * ((WORLD_H - 260) / Math.max(1, cfg.art)),
         hp: 150, maxHp: 150, kills: 0, lastAttackerId: null, alive: true, invulnerable: isSideGod, downed: false, moving: false, shootFlash: 0, bleeding: 0,
-        cooldown: 60 + Math.random() * 90, angle: dir === 1 ? 0 : Math.PI, retreating: false, aiState: "Артподготовка", wounds: []
+        cooldown: 60 + Math.random() * 90, angle: dir === 1 ? 0 : Math.PI, retreating: false, aiState: "Артподготовка", wounds: [], hitMarkers: []
       });
     }
   });
@@ -1177,6 +1311,24 @@ function spawnWave(clearAll = true) {
     initialCounts[1] = Math.max(1, units.filter(u => u.side === 1).length);
     initialCounts[2] = Math.max(1, units.filter(u => u.side === 2).length);
   }
+}
+
+function recordHitMarker(u, zone, label, dmg, kindText) {
+  if (!u || u.type !== 'infantry') return;
+  if (!u.hitMarkers) u.hitMarkers = [];
+  const xJitter = (Math.random() - 0.5) * 0.45;
+  const yJitter = (Math.random() - 0.5) * 0.35;
+  const zJitter = (Math.random() - 0.5) * 0.14;
+  u.hitMarkers.push({
+    idx: u.hitMarkers.length + 1,
+    zone,
+    label,
+    kindText,
+    dmg: Math.round(dmg),
+    xJitter,
+    yJitter,
+    zJitter
+  });
 }
 
 function addBloodDecal(x, y, r = 5, expanding = false) {
@@ -1252,6 +1404,9 @@ function killUnit(u, causeText, attackerId = null) {
   const label = u.type === 'vehicle' ? 'БМП' : (u.type === 'artillery' ? 'Гаубица' : `Боец #${u.id}`);
 
   if (u.type === 'infantry') {
+    if (!u.hitMarkers || u.hitMarkers.length === 0) {
+      recordHitMarker(u, 'torso', u.deathCause, u.maxHp, 'Смертельный удар');
+    }
     addBloodDecal(u.x, u.y, 7.5, true);
     addBloodDecal(u.x + (Math.random() - 0.5) * 16, u.y + (Math.random() - 0.5) * 16, 5.2, true);
     if (extremeGore) {
@@ -1324,9 +1479,12 @@ function applyAnatomyDamage(u, dmg, isExplosive = false, isFire = false, customC
     u.healProgress = 0;
   }
 
+  const kindText = isFire ? 'Огонь огнемёта' : (isExplosive ? 'Осколок / взрыв' : 'Пуля');
+
   if (isFire) {
     u.hp -= dmg;
     u.burning = 180;
+    recordHitMarker(u, 'torso', 'Ожоги от огнемёта', dmg, kindText);
     if (!u.wounds.includes("Ожоги от огнемёта")) u.wounds.push("Ожоги от огнемёта");
     if (u.hp <= 0) killUnit(u, customCause || "Сгорел в окопе", attackerId);
     else if (Math.random() < 0.6) triggerShout(u, 'wounded');
@@ -1348,6 +1506,7 @@ function applyAnatomyDamage(u, dmg, isExplosive = false, isFire = false, customC
       u.body.brain = 'severed';
       u.hp = 0;
       u.wounds.push("Голова оторвана — мгновенная смерть");
+      recordHitMarker(u, 'head', 'Отрыв головы', dmg, kindText);
       lastCause = "Отрыв головы";
       spawnSeveredPart(u.x, u.y, 'brain', '#f472b6');
       spawnSeveredPart(u.x, u.y, 'head', u.faction.helm);
@@ -1359,41 +1518,59 @@ function applyAnatomyDamage(u, dmg, isExplosive = false, isFire = false, customC
     } else {
       u.body.head = 'damaged';
       u.wounds.push("Ранение головы");
+      recordHitMarker(u, 'head', 'Попадание в голову', dmg, kindText);
     }
   } else if (roll < 0.25) {
     u.body.groin = 'damaged';
     u.bleeding += 0.06;
     u.wounds.push("Ранение таза / бедра");
+    recordHitMarker(u, 'groin', 'Попадание в таз / бедро', dmg, kindText);
   } else if (roll < 0.45) {
-    const sideKey = Math.random() < 0.5 ? 'lArm' : 'rArm';
+    const isLeft = Math.random() < 0.5;
+    const sideKey = isLeft ? 'lArm' : 'rArm';
+    const zoneName = isLeft ? 'lArm' : 'rArm';
+    const rusSide = isLeft ? 'левую руку' : 'правую руку';
     if (heavyHit && u.body[sideKey] !== 'severed') {
       u.body[sideKey] = 'severed';
       u.bleeding += 0.08;
-      u.wounds.push(`Оторвана ${sideKey === 'lArm' ? 'левая рука' : 'правая рука'}`);
+      u.wounds.push(`Оторвана ${rusSide}`);
+      recordHitMarker(u, zoneName, `Отрыв ${isLeft ? 'левой' : 'правой'} руки`, dmg, kindText);
       spawnSeveredPart(u.x, u.y, 'arm', u.faction.body);
     } else if (u.body[sideKey] === 'ok') {
       u.body[sideKey] = 'damaged';
       u.bleeding += 0.03;
-      u.wounds.push(`Ранение ${sideKey === 'lArm' ? 'левой руки' : 'правой руки'}`);
+      u.wounds.push(`Ранение ${rusSide}`);
+      recordHitMarker(u, zoneName, `Ранение ${rusSide}`, dmg, kindText);
+    } else {
+      recordHitMarker(u, zoneName, `Попадание в ${rusSide}`, dmg, kindText);
     }
   } else if (roll < 0.68) {
-    const sideKey = Math.random() < 0.5 ? 'lLeg' : 'rLeg';
+    const isLeft = Math.random() < 0.5;
+    const sideKey = isLeft ? 'lLeg' : 'rLeg';
+    const zoneName = isLeft ? 'lLeg' : 'rLeg';
+    const rusSide = isLeft ? 'левую ногу' : 'правую ногу';
     if (heavyHit && u.body[sideKey] !== 'severed') {
       u.body[sideKey] = 'severed';
       u.downed = true;
       u.bleeding += 0.10;
-      u.wounds.push(`Оторвана ${sideKey === 'lLeg' ? 'левая нога' : 'правая нога'}`);
+      u.wounds.push(`Оторвана ${rusSide}`);
+      recordHitMarker(u, zoneName, `Отрыв ${isLeft ? 'левой' : 'правой'} ноги`, dmg, kindText);
       spawnSeveredPart(u.x, u.y, 'leg', u.faction.body);
     } else if (u.body[sideKey] === 'ok') {
       u.body[sideKey] = 'damaged';
       u.downed = true;
       u.bleeding += 0.04;
-      u.wounds.push(`Перебита ${sideKey === 'lLeg' ? 'левая нога' : 'правая нога'}`);
+      u.wounds.push(`Перебита ${rusSide}`);
+      recordHitMarker(u, zoneName, `Перебита ${rusSide}`, dmg, kindText);
+    } else {
+      recordHitMarker(u, zoneName, `Попадание в ${rusSide}`, dmg, kindText);
     }
   } else {
     u.body.torso = 'damaged';
     u.bleeding += isExplosive ? 0.09 : 0.04;
-    u.wounds.push(isExplosive ? "Осколочное ранение корпуса" : "Пулевое ранение корпуса");
+    const wText = isExplosive ? "Осколочное ранение корпуса" : "Пулевое ранение корпуса";
+    u.wounds.push(wText);
+    recordHitMarker(u, 'torso', wText, dmg, kindText);
   }
 
   addBloodDecal(u.x + (Math.random()-0.5)*10, u.y + (Math.random()-0.5)*10, 4 + Math.random()*4);
@@ -2537,7 +2714,6 @@ function renderBattle() {
     ctx.restore();
   }
 
-  // Маркер прицела артиллерии при ручном управлении
   if (manualControl && bodycamUnit && bodycamUnit.alive && bodycamUnit.type === 'artillery') {
     const tx = bodycamUnit.x + Math.cos(bodycamUnit.angle) * artyRange;
     const ty = bodycamUnit.y + Math.sin(bodycamUnit.angle) * artyRange;
@@ -2722,6 +2898,317 @@ function renderBattle() {
   updateInspector();
 }
 
+/* =========================================================
+   3D ОСМОТР ПАВШЕГО СОЛДАТА И МЕСТ ПОПАДАНИЙ (AUTOPSY 3D)
+   ========================================================= */
+let autopsyOpen = false;
+let autopsyUnit = null;
+let autopsyAnimId = null;
+let autopsyYaw = 0.55;
+let autopsyPitch = 0.24;
+let autopsyZoom = 1.05;
+let autopsyAutoSpin = true;
+let autopsyDragging = false;
+let autopsyLastMouse = { x: 0, y: 0 };
+let selectedHitIndex = -1;
+
+const ZONE_COORDS_3D = {
+  head:  { x: 0,     y: 1.55, z: 0 },
+  torso: { x: 0,     y: 0.78, z: 0 },
+  groin: { x: 0,     y: 0.22, z: 0 },
+  lArm:  { x: 0.52,  y: 0.85, z: 0.04 },
+  rArm:  { x: -0.52, y: 0.85, z: 0.04 },
+  lLeg:  { x: 0.22,  y: -0.55, z: 0 },
+  rLeg:  { x: -0.22, y: -0.55, z: 0 }
+};
+
+function projectAutopsyPoint(px, py, pz, cx, cy, scale) {
+  const cosY = Math.cos(autopsyYaw), sinY = Math.sin(autopsyYaw);
+  const cosP = Math.cos(autopsyPitch), sinP = Math.sin(autopsyPitch);
+
+  const rx = px * cosY - pz * sinY;
+  const rz1 = px * sinY + pz * cosY;
+
+  const ry = py * cosP - rz1 * sinP;
+  const rz2 = py * sinP + rz1 * cosP;
+
+  const dist = 4.6;
+  const persp = dist / Math.max(1.2, dist - rz2 * 0.45);
+  return {
+    x: cx + rx * scale * persp,
+    y: cy - ry * scale * persp,
+    depth: rz2,
+    scale: persp
+  };
+}
+
+function draw3DBoxPart(aCtx, center, halfExtents, fillHex, strokeHex, cx, cy, scale, isSevered = false) {
+  if (isSevered) return;
+  const { hx, hy, hz } = halfExtents;
+  const corners = [
+    [-hx, -hy, -hz], [hx, -hy, -hz], [hx, hy, -hz], [-hx, hy, -hz],
+    [-hx, -hy, hz],  [hx, -hy, hz],  [hx, hy, hz],  [-hx, hy, hz]
+  ].map(([ox, oy, oz]) => projectAutopsyPoint(center.x + ox, center.y + oy, center.z + oz, cx, cy, scale));
+
+  const faces = [
+    [0, 1, 2, 3],
+    [4, 5, 6, 7],
+    [0, 1, 5, 4],
+    [2, 3, 7, 6],
+    [1, 2, 6, 5],
+    [3, 0, 4, 7]
+  ];
+
+  const sortedFaces = faces
+    .map(idxs => {
+      const pts = idxs.map(i => corners[i]);
+      const avgDepth = (pts[0].depth + pts[1].depth + pts[2].depth + pts[3].depth) * 0.25;
+      return { pts, avgDepth };
+    })
+    .sort((a, b) => a.avgDepth - b.avgDepth);
+
+  aCtx.save();
+  for (const f of sortedFaces) {
+    aCtx.beginPath();
+    aCtx.moveTo(f.pts[0].x, f.pts[0].y);
+    for (let i = 1; i < f.pts.length; i++) aCtx.lineTo(f.pts[i].x, f.pts[i].y);
+    aCtx.closePath();
+    aCtx.fillStyle = fillHex;
+    aCtx.fill();
+    if (strokeHex) {
+      aCtx.strokeStyle = strokeHex;
+      aCtx.lineWidth = 1.2;
+      aCtx.stroke();
+    }
+  }
+  aCtx.restore();
+}
+
+function openAutopsyModal(u) {
+  if (!u || u.type !== 'infantry') return;
+  autopsyOpen = true;
+  autopsyUnit = u;
+  selectedHitIndex = -1;
+  autopsyYaw = 0.52;
+  autopsyPitch = 0.22;
+  autopsyZoom = 1.05;
+  autopsyAutoSpin = true;
+
+  paused = true;
+  document.getElementById('btn-pause').textContent = 'Продолжить';
+
+  const modal = document.getElementById('autopsy-modal');
+  modal.style.display = 'flex';
+
+  const aCanvas = document.getElementById('autopsyCanvas');
+  const wrap = document.getElementById('autopsy-3d-wrap');
+  aCanvas.width = wrap.clientWidth;
+  aCanvas.height = wrap.clientHeight;
+
+  document.getElementById('autopsy-title').textContent = `🧍 3D Осмотр бойца #${u.id} (${u.faction.name})`;
+  document.getElementById('autopsy-subtitle').textContent = `Причина гибели: ${u.deathCause || 'Смертельное ранение'} • Попаданий: ${(u.hitMarkers || []).length}`;
+
+  const spinBtn = document.getElementById('btn-autopsy-spin');
+  spinBtn.textContent = '🔄 Автоповорот: ВКЛ';
+  spinBtn.className = 'btn-cyan';
+  spinBtn.onclick = () => {
+    autopsyAutoSpin = !autopsyAutoSpin;
+    spinBtn.textContent = autopsyAutoSpin ? '🔄 Автоповорот: ВКЛ' : '🔄 Автоповорот: ВЫКЛ';
+    spinBtn.className = autopsyAutoSpin ? 'btn-cyan' : 'btn-dark';
+  };
+
+  document.getElementById('btn-autopsy-reset-cam').onclick = () => {
+    autopsyYaw = 0.52;
+    autopsyPitch = 0.22;
+    autopsyZoom = 1.05;
+  };
+
+  const sidebar = document.getElementById('autopsy-sidebar');
+  sidebar.innerHTML = '';
+
+  const summaryCard = document.createElement('div');
+  summaryCard.style.cssText = 'background:#192130;border:1px solid #334155;border-radius:8px;padding:10px;';
+  summaryCard.innerHTML = `
+    <div style="font-weight:700;color:#f8fafc;margin-bottom:4px;">📋 Сводка по телу</div>
+    <div>Статус: <strong style="color:#f87171;">Погиб</strong></div>
+    <div>Смерть: <strong>${u.deathCause || 'Смертельное ранение'}</strong></div>
+    ${u.lastWords ? `<div style="margin-top:4px;color:#fef08a;">Последняя фраза: «${u.lastWords}»</div>` : ''}
+  `;
+  sidebar.appendChild(summaryCard);
+
+  const hitsTitle = document.createElement('div');
+  hitsTitle.style.cssText = 'font-weight:700;color:#fca5a5;margin-top:2px;';
+  hitsTitle.textContent = `🎯 Зафиксированные попадания (${(u.hitMarkers || []).length}):`;
+  sidebar.appendChild(hitsTitle);
+
+  const hits = u.hitMarkers || [];
+  if (hits.length === 0) {
+    const emptyDiv = document.createElement('div');
+    emptyDiv.style.color = '#94a3b8';
+    emptyDiv.textContent = 'Детальные точки попаданий не записаны.';
+    sidebar.appendChild(emptyDiv);
+  } else {
+    hits.forEach((h, idx) => {
+      const card = document.createElement('div');
+      card.className = 'hit-item';
+      card.innerHTML = `
+        <div class="hit-zone">#${h.idx} — ${h.label}</div>
+        <div class="hit-detail">Источник: ${h.kindText} • Урон: ~${h.dmg} HP</div>
+      `;
+      card.onclick = () => {
+        selectedHitIndex = (selectedHitIndex === idx) ? -1 : idx;
+        sidebar.querySelectorAll('.hit-item').forEach((el, i) => el.classList.toggle('active', i === selectedHitIndex));
+        if (selectedHitIndex !== -1) {
+          autopsyAutoSpin = false;
+          spinBtn.textContent = '🔄 Автоповорот: ВЫКЛ';
+          spinBtn.className = 'btn-dark';
+          const zc = ZONE_COORDS_3D[h.zone] || ZONE_COORDS_3D.torso;
+          autopsyYaw = Math.atan2(zc.x + h.xJitter, 1.2) * 0.85;
+        }
+      };
+      sidebar.appendChild(card);
+    });
+  }
+
+  if (u.deathReplayFrames && u.deathReplayFrames.length > 0) {
+    const camBtn = document.createElement('button');
+    camBtn.className = 'btn-red';
+    camBtn.style.cssText = 'margin-top:auto;padding:8px;font-size:12px;';
+    camBtn.textContent = '📼 Посмотреть запись с нашлемной камеры';
+    camBtn.onclick = () => {
+      closeAutopsyModal(false);
+      openBodycamView(u, false);
+    };
+    sidebar.appendChild(camBtn);
+  }
+
+  function renderAutopsyLoop() {
+    if (!autopsyOpen) return;
+    if (autopsyAutoSpin) autopsyYaw += 0.012;
+
+    const aCtx = aCanvas.getContext('2d');
+    const AW = aCanvas.width, AH = aCanvas.height;
+    aCtx.clearRect(0, 0, AW, AH);
+
+    const cx = AW * 0.5;
+    const cy = AH * 0.56;
+    const scale = Math.min(AW, AH) * 0.25 * autopsyZoom;
+
+    // Сетка пола под 3D моделью
+    aCtx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+    aCtx.lineWidth = 1;
+    for (let g = -1.6; g <= 1.61; g += 0.4) {
+      const p1 = projectAutopsyPoint(g, -1.25, -1.6, cx, cy, scale);
+      const p2 = projectAutopsyPoint(g, -1.25, 1.6, cx, cy, scale);
+      aCtx.beginPath(); aCtx.moveTo(p1.x, p1.y); aCtx.lineTo(p2.x, p2.y); aCtx.stroke();
+
+      const p3 = projectAutopsyPoint(-1.6, -1.25, g, cx, cy, scale);
+      const p4 = projectAutopsyPoint(1.6, -1.25, g, cx, cy, scale);
+      aCtx.beginPath(); aCtx.moveTo(p3.x, p3.y); aCtx.lineTo(p4.x, p4.y); aCtx.stroke();
+    }
+
+    const b = u.body || createBodyState();
+    const fac = u.faction;
+
+    // Туловище, таз, руки, ноги, голова
+    draw3DBoxPart(aCtx, { x: 0, y: 0.78, z: 0 }, { hx: 0.36, hy: 0.44, hz: 0.2 }, fac.body, '#0f172a', cx, cy, scale);
+    draw3DBoxPart(aCtx, { x: 0, y: 0.22, z: 0 }, { hx: 0.31, hy: 0.14, hz: 0.18 }, fac.helm, '#0f172a', cx, cy, scale);
+
+    if (b.lArm !== 'severed') {
+      draw3DBoxPart(aCtx, { x: 0.52, y: 0.76, z: 0 }, { hx: 0.11, hy: 0.42, hz: 0.11 }, b.lArm === 'damaged' ? '#7f1d1d' : fac.body, '#0f172a', cx, cy, scale);
+    }
+    if (b.rArm !== 'severed') {
+      draw3DBoxPart(aCtx, { x: -0.52, y: 0.76, z: 0 }, { hx: 0.11, hy: 0.42, hz: 0.11 }, b.rArm === 'damaged' ? '#7f1d1d' : fac.body, '#0f172a', cx, cy, scale);
+    }
+    if (b.lLeg !== 'severed') {
+      draw3DBoxPart(aCtx, { x: 0.21, y: -0.56, z: 0 }, { hx: 0.13, hy: 0.62, hz: 0.14 }, b.lLeg === 'damaged' ? '#7f1d1d' : '#292524', '#0f172a', cx, cy, scale);
+    }
+    if (b.rLeg !== 'severed') {
+      draw3DBoxPart(aCtx, { x: -0.21, y: -0.56, z: 0 }, { hx: 0.13, hy: 0.62, hz: 0.14 }, b.rLeg === 'damaged' ? '#7f1d1d' : '#292524', '#0f172a', cx, cy, scale);
+    }
+
+    if (b.head !== 'severed') {
+      draw3DBoxPart(aCtx, { x: 0, y: 1.46, z: 0 }, { hx: 0.22, hy: 0.23, hz: 0.22 }, b.head === 'damaged' ? '#991b1b' : '#e7b892', '#0f172a', cx, cy, scale);
+      draw3DBoxPart(aCtx, { x: 0, y: 1.63, z: 0 }, { hx: 0.25, hy: 0.11, hz: 0.25 }, fac.helm, '#0f172a', cx, cy, scale);
+    } else {
+      const neckPt = projectAutopsyPoint(0, 1.24, 0, cx, cy, scale);
+      aCtx.fillStyle = '#dc2626';
+      aCtx.beginPath();
+      aCtx.arc(neckPt.x, neckPt.y, 12 * autopsyZoom, 0, Math.PI * 2);
+      aCtx.fill();
+    }
+
+    // Маркеры попаданий на 3D-модели
+    (u.hitMarkers || []).forEach((hm, idx) => {
+      const zc = ZONE_COORDS_3D[hm.zone] || ZONE_COORDS_3D.torso;
+      const hx = zc.x + hm.xJitter;
+      const hy = zc.y + hm.zJitter;
+      const hz = zc.z + hm.yJitter;
+      const proj = projectAutopsyPoint(hx, hy, hz, cx, cy, scale);
+      const isSel = idx === selectedHitIndex;
+      const r = (isSel ? 10 : 6.5) * autopsyZoom;
+
+      if (isSel) {
+        aCtx.strokeStyle = '#facc15';
+        aCtx.lineWidth = 2.5;
+        aCtx.beginPath();
+        aCtx.arc(proj.x, proj.y, r + 5, 0, Math.PI * 2);
+        aCtx.stroke();
+      }
+
+      aCtx.fillStyle = isSel ? '#ef4444' : 'rgba(239, 68, 68, 0.92)';
+      aCtx.beginPath();
+      aCtx.arc(proj.x, proj.y, r, 0, Math.PI * 2);
+      aCtx.fill();
+
+      aCtx.fillStyle = '#ffffff';
+      aCtx.font = `bold ${Math.max(9, Math.round(10 * autopsyZoom))}px sans-serif`;
+      aCtx.textAlign = 'center';
+      aCtx.fillText(String(hm.idx), proj.x, proj.y + 3.5 * autopsyZoom);
+      aCtx.textAlign = 'left';
+    });
+
+    autopsyAnimId = requestAnimationFrame(renderAutopsyLoop);
+  }
+
+  if (autopsyAnimId) cancelAnimationFrame(autopsyAnimId);
+  renderAutopsyLoop();
+}
+
+function closeAutopsyModal(resumeSim = true) {
+  autopsyOpen = false;
+  if (autopsyAnimId) cancelAnimationFrame(autopsyAnimId);
+  document.getElementById('autopsy-modal').style.display = 'none';
+  if (resumeSim) {
+    paused = false;
+    document.getElementById('btn-pause').textContent = 'Пауза';
+  }
+}
+
+document.getElementById('btn-close-autopsy').onclick = () => closeAutopsyModal(true);
+
+const autopsyCanvasEl = document.getElementById('autopsyCanvas');
+autopsyCanvasEl.addEventListener('mousedown', e => {
+  autopsyDragging = true;
+  autopsyAutoSpin = false;
+  document.getElementById('btn-autopsy-spin').textContent = '🔄 Автоповорот: ВЫКЛ';
+  document.getElementById('btn-autopsy-spin').className = 'btn-dark';
+  autopsyLastMouse = { x: e.clientX, y: e.clientY };
+});
+window.addEventListener('mousemove', e => {
+  if (!autopsyDragging) return;
+  const dx = e.clientX - autopsyLastMouse.x;
+  const dy = e.clientY - autopsyLastMouse.y;
+  autopsyYaw += dx * 0.012;
+  autopsyPitch = Math.max(-0.85, Math.min(1.15, autopsyPitch + dy * 0.01));
+  autopsyLastMouse = { x: e.clientX, y: e.clientY };
+});
+window.addEventListener('mouseup', () => { autopsyDragging = false; });
+autopsyCanvasEl.addEventListener('wheel', e => {
+  e.preventDefault();
+  autopsyZoom = Math.max(0.65, Math.min(1.85, autopsyZoom * (e.deltaY < 0 ? 1.1 : 0.9)));
+}, { passive: false });
+
 document.getElementById('btn-memes-board').onclick = () => {
   const modal = document.getElementById('meme-modal');
   const listEl = document.getElementById('meme-list');
@@ -2740,9 +3227,18 @@ document.getElementById('btn-memes-board').onclick = () => {
           <div class="meme-meta">Боец #${m.unitId} (${m.faction}) • Причина: ${m.cause}</div>
           <div class="meme-meta" style="color:#cbd5e1;margin-top:2px;">${m.verdict}</div>
         </div>
-        <button class="btn-red" style="flex-shrink:0;">🎥 3D Запись</button>
+        <div style="display:flex;flex-direction:column;gap:5px;flex-shrink:0;">
+          <button class="btn-purple">🧍 3D Модель</button>
+          <button class="btn-red">🎥 3D Запись</button>
+        </div>
       `;
-      card.querySelector('button').onclick = () => {
+      const btns = card.querySelectorAll('button');
+      btns[0].onclick = () => {
+        modal.style.display = 'none';
+        selectedUnit = m.unitRef;
+        openAutopsyModal(m.unitRef);
+      };
+      btns[1].onclick = () => {
         modal.style.display = 'none';
         selectedUnit = m.unitRef;
         openBodycamView(m.unitRef, false);
@@ -3196,7 +3692,6 @@ function openBodycamView(unit, liveMode = false) {
       }
     }
 
-    // Орудие в кадре для пехоты и бронемашины
     if (framesSinceDeath < 5 && !me.isMedic && me.type !== 'artillery') {
       const recoil = me.shootFlash > 0 ? 14 : 0;
       const gunDrop = framesSinceDeath * 36;
@@ -3422,6 +3917,12 @@ function updateInspector() {
       }
     };
   } else liveCamBtn.style.display = 'none';
+
+  const inspect3dBtn = document.getElementById('btn-inspect-3d-death');
+  if (!u.alive && u.type === 'infantry') {
+    inspect3dBtn.style.display = 'block';
+    inspect3dBtn.onclick = () => openAutopsyModal(u);
+  } else inspect3dBtn.style.display = 'none';
 
   const killBtn = document.getElementById('btn-killcam');
   if (!u.alive && u.deathReplayFrames) {
